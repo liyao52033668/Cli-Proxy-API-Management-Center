@@ -188,6 +188,7 @@ export function getVisualConfigValidationErrors(
     antigravityConnectionPoolMaxIdleConnsPerHost: getNonNegativeIntegerError(
       values.antigravityConnectionPoolMaxIdleConnsPerHost
     ),
+    antigravityRateLimitRpm: getNonNegativeIntegerError(values.antigravityRateLimitRpm),
     'streaming.keepaliveSeconds': getNonNegativeIntegerError(values.streaming.keepaliveSeconds),
     'streaming.bootstrapRetries': getNonNegativeIntegerError(values.streaming.bootstrapRetries),
     'streaming.nonstreamKeepaliveInterval': getNonNegativeIntegerError(
@@ -1131,6 +1132,18 @@ function getNextDirtyFields(
         baselineValues.antigravityConnectionPoolMaxIdleConnsPerHost
     );
   }
+  if (Object.prototype.hasOwnProperty.call(patch, 'antigravityRateLimitRpm')) {
+    updateDirty(
+      'antigravityRateLimitRpm',
+      nextValues.antigravityRateLimitRpm === baselineValues.antigravityRateLimitRpm
+    );
+  }
+  if (Object.prototype.hasOwnProperty.call(patch, 'antigravityFingerprintProfile')) {
+    updateDirty(
+      'antigravityFingerprintProfile',
+      nextValues.antigravityFingerprintProfile === baselineValues.antigravityFingerprintProfile
+    );
+  }
   if (Object.prototype.hasOwnProperty.call(patch, 'devinSensitiveWords')) {
     const left = nextValues.devinSensitiveWords;
     const right = baselineValues.devinSensitiveWords;
@@ -1330,6 +1343,7 @@ export function useVisualConfig() {
       const quotaExceeded = asRecord(parsed['quota-exceeded']);
       const antigravity = asRecord(parsed.antigravity);
       const antigravityConnPool = asRecord(antigravity?.['connection-pool']);
+      const antigravityRateLimit = asRecord(antigravity?.['rate-limit']);
       const devin = asRecord(parsed.devin);
       const codebuddyAi = asRecord(parsed['codebuddy-ai']);
       const routing = asRecord(parsed.routing);
@@ -1418,6 +1432,11 @@ export function useVisualConfig() {
         antigravityConnectionPoolMaxIdleConnsPerHost: String(
           antigravityConnPool?.['max-idle-conns-per-host'] ?? ''
         ),
+        antigravityRateLimitRpm: String(antigravityRateLimit?.rpm ?? ''),
+        antigravityFingerprintProfile:
+          typeof antigravity?.['fingerprint-profile'] === 'string'
+            ? antigravity['fingerprint-profile']
+            : '',
         devinSensitiveWords: Array.isArray(devin?.['sensitive-words'])
           ? devin['sensitive-words'].map(String)
           : [],
@@ -1732,6 +1751,32 @@ export function useVisualConfig() {
             values.antigravityConnectionPoolMaxIdleConnsPerHost
           );
           deleteIfMapEmpty(doc, ['antigravity', 'connection-pool']);
+          deleteIfMapEmpty(doc, ['antigravity']);
+        }
+
+        if (isDirty('antigravityRateLimitRpm')) {
+          if (values.antigravityRateLimitRpm.trim()) {
+            ensureMapInDoc(doc, ['antigravity']);
+            ensureMapInDoc(doc, ['antigravity', 'rate-limit']);
+            setIntFromStringInDoc(
+              doc,
+              ['antigravity', 'rate-limit', 'rpm'],
+              values.antigravityRateLimitRpm
+            );
+          } else if (docHas(doc, ['antigravity', 'rate-limit', 'rpm'])) {
+            doc.deleteIn(['antigravity', 'rate-limit', 'rpm']);
+          }
+          deleteIfMapEmpty(doc, ['antigravity', 'rate-limit']);
+          deleteIfMapEmpty(doc, ['antigravity']);
+        }
+
+        if (isDirty('antigravityFingerprintProfile')) {
+          ensureMapInDoc(doc, ['antigravity']);
+          setStringInDoc(
+            doc,
+            ['antigravity', 'fingerprint-profile'],
+            values.antigravityFingerprintProfile
+          );
           deleteIfMapEmpty(doc, ['antigravity']);
         }
 

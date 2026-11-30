@@ -251,6 +251,10 @@ export function VisualConfigEditor({
     t,
     validationErrors?.antigravityConnectionPoolMaxIdleConnsPerHost
   );
+  const antigravityRateLimitRpmError = getValidationMessage(
+    t,
+    validationErrors?.antigravityRateLimitRpm
+  );
   const keepaliveError = getValidationMessage(t, validationErrors?.['streaming.keepaliveSeconds']);
   const bootstrapRetriesError = getValidationMessage(
     t,
@@ -348,6 +352,7 @@ export function VisualConfigEditor({
           'maxRetryInterval',
           'transientErrorCooldownSeconds',
           'antigravityConnectionPoolMaxIdleConnsPerHost',
+          'antigravityRateLimitRpm',
         ]),
       },
       {
@@ -1110,6 +1115,87 @@ export function VisualConfigEditor({
                     )}
                     error={antigravityConnPoolMaxIdleConnsError}
                   />
+                </SectionGrid>
+              </SectionSubsection>
+
+              <SectionSubsection
+                title={t('config_management.visual.sections.network.antigravity_risk_title')}
+                description={t(
+                  'config_management.visual.sections.network.antigravity_risk_description'
+                )}
+              >
+                <SectionGrid>
+                  <Input
+                    label={t(
+                      'config_management.visual.sections.network.antigravity_rate_limit_rpm'
+                    )}
+                    type="number"
+                    placeholder="0"
+                    value={values.antigravityRateLimitRpm}
+                    onChange={(e) => onChange({ antigravityRateLimitRpm: e.target.value })}
+                    disabled={disabled}
+                    hint={t(
+                      'config_management.visual.sections.network.antigravity_rate_limit_rpm_hint'
+                    )}
+                    error={antigravityRateLimitRpmError}
+                  />
+                  <FieldShell
+                    label={t(
+                      'config_management.visual.sections.network.antigravity_fingerprint_profile'
+                    )}
+                    hint={t(
+                      'config_management.visual.sections.network.antigravity_fingerprint_profile_hint'
+                    )}
+                  >
+                    <Select
+                      value={values.antigravityFingerprintProfile}
+                      options={[
+                        {
+                          value: '',
+                          label: t(
+                            'config_management.visual.sections.network.antigravity_fingerprint_default'
+                          ),
+                        },
+                        {
+                          value: 'per-account',
+                          label: t(
+                            'config_management.visual.sections.network.antigravity_fingerprint_per_account'
+                          ),
+                        },
+                        {
+                          value: 'macos-arm64',
+                          label: t(
+                            'config_management.visual.sections.network.antigravity_fingerprint_macos_arm64'
+                          ),
+                        },
+                        {
+                          value: 'macos-x64',
+                          label: t(
+                            'config_management.visual.sections.network.antigravity_fingerprint_macos_x64'
+                          ),
+                        },
+                        {
+                          value: 'windows-x64',
+                          label: t(
+                            'config_management.visual.sections.network.antigravity_fingerprint_windows_x64'
+                          ),
+                        },
+                        {
+                          value: 'linux-x64',
+                          label: t(
+                            'config_management.visual.sections.network.antigravity_fingerprint_linux_x64'
+                          ),
+                        },
+                      ]}
+                      disabled={disabled}
+                      ariaLabel={t(
+                        'config_management.visual.sections.network.antigravity_fingerprint_profile'
+                      )}
+                      onChange={(antigravityFingerprintProfile) =>
+                        onChange({ antigravityFingerprintProfile })
+                      }
+                    />
+                  </FieldShell>
                 </SectionGrid>
               </SectionSubsection>
 

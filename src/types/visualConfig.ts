@@ -15,6 +15,7 @@ export type VisualConfigFieldPath =
   | 'transientErrorCooldownSeconds'
   | 'authAutoRefreshWorkers'
   | 'antigravityConnectionPoolMaxIdleConnsPerHost'
+  | 'antigravityRateLimitRpm'
   | 'streaming.keepaliveSeconds'
   | 'streaming.bootstrapRetries'
   | 'streaming.nonstreamKeepaliveInterval';
@@ -156,6 +157,8 @@ export type VisualConfigValues = {
   antigravityConnectionPoolEnabled: boolean;
   antigravityConnectionPoolIdleConnTimeout: string;
   antigravityConnectionPoolMaxIdleConnsPerHost: string;
+  antigravityRateLimitRpm: string;
+  antigravityFingerprintProfile: string;
   devinSensitiveWords: string[];
   devinSensitiveWordsReplace: SensitiveWordReplacementEntry[];
   antigravitySensitiveWords: string[];
@@ -227,6 +230,8 @@ export const DEFAULT_VISUAL_VALUES: VisualConfigValues = {
   antigravityConnectionPoolEnabled: false,
   antigravityConnectionPoolIdleConnTimeout: '',
   antigravityConnectionPoolMaxIdleConnsPerHost: '',
+  antigravityRateLimitRpm: '',
+  antigravityFingerprintProfile: '',
   devinSensitiveWords: [],
   devinSensitiveWordsReplace: [],
   antigravitySensitiveWords: [],
