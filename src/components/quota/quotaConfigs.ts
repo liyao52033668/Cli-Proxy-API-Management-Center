@@ -59,6 +59,7 @@ import type {
   KiroQuotaState,
   LobsterAICreditItem,
   LobsterAIQuotaState,
+  QwenworkQuotaState,
   QoderQuotaRow,
   QoderQuotaState,
   XaiBillingSummary,
@@ -113,6 +114,7 @@ import {
   isKimiFile,
   isKiroFile,
   isLobsterAIFile,
+  isQwenworkFile,
   isQoderFile,
   isXaiFile,
   isRuntimeOnlyAuthFile,
@@ -166,7 +168,7 @@ import type { QuotaRenderHelpers } from './QuotaCard';
 
 type QuotaUpdater<T> = T | ((prev: T) => T);
 
-type QuotaType = 'antigravity' | 'claude' | 'codebuddy' | 'commandcode' | 'codex' | 'copilot' | 'cursor' | 'devin' | 'gemini-cli' | 'kimi' | 'kiro' | 'lobsterai' | 'qoder' | 'xai';
+type QuotaType = 'antigravity' | 'claude' | 'codebuddy' | 'commandcode' | 'codex' | 'copilot' | 'cursor' | 'devin' | 'gemini-cli' | 'kimi' | 'kiro' | 'lobsterai' | 'qwenwork' | 'qoder' | 'xai';
 
 const QUOTA_PROGRESS_HIGH_THRESHOLD = 70;
 const QUOTA_PROGRESS_MEDIUM_THRESHOLD = 30;
@@ -189,6 +191,7 @@ export interface QuotaStore {
   kimiQuota: Record<string, KimiQuotaState>;
   kiroQuota: Record<string, KiroQuotaState>;
   lobsteraiQuota: Record<string, LobsterAIQuotaState>;
+  qwenworkQuota: Record<string, QwenworkQuotaState>;
   qoderQuota: Record<string, QoderQuotaState>;
   xaiQuota: Record<string, XaiQuotaState>;
   setAntigravityQuota: (updater: QuotaUpdater<Record<string, AntigravityQuotaState>>) => void;
@@ -203,6 +206,7 @@ export interface QuotaStore {
   setKimiQuota: (updater: QuotaUpdater<Record<string, KimiQuotaState>>) => void;
   setKiroQuota: (updater: QuotaUpdater<Record<string, KiroQuotaState>>) => void;
   setLobsterAIQuota: (updater: QuotaUpdater<Record<string, LobsterAIQuotaState>>) => void;
+  setQwenworkQuota: (updater: QuotaUpdater<Record<string, QwenworkQuotaState>>) => void;
   setQoderQuota: (updater: QuotaUpdater<Record<string, QoderQuotaState>>) => void;
   setXaiQuota: (updater: QuotaUpdater<Record<string, XaiQuotaState>>) => void;
   clearQuotaCache: () => void;
@@ -4072,5 +4076,151 @@ export const LOBSTERAI_CONFIG: QuotaConfig<LobsterAIQuotaState, LobsterAIQuotaSt
   controlClassName: styles.lobsteraiControl,
   gridClassName: styles.lobsteraiGrid,
   renderQuotaItems: renderLobsterAIItems,
+};
+
+const fetchQwenworkQuota = async (
+  file: AuthFileItem,
+  t: TFunction
+): Promise<QwenworkQuotaState> => {
+  const authIndex = normalizeAuthIndex(file['auth_index'] ?? file.authIndex);
+  if (!authIndex) {
+    throw new Error(t('qwenwork_quota.missing_auth_index'));
+  }
+
+  const payload = await apiClient.get<Record<string, unknown>>(
+    `/qwenwork-quota?auth_index=${encodeURIComponent(authIndex)}`
+  );
+
+  const readNumber = (value: unknown): number | undefined =>
+    typeof value === 'number' && Number.isFinite(value) ? value : undefined;
+  const readString = (value: unknown): string | undefined => {
+    if (typeof value !== 'string') return undefined;
+    const trimmed = value.trim();
+    return trimmed ? trimmed : undefined;
+  };
+
+  const quotaRemaining = readNumber(payload.quota_remain);
+  const quotaTotal = readNumber(payload.quota_total);
+  if (quotaRemaining === undefined && quotaTotal === undefined) {
+    throw new Error(t('qwenwork_quota.empty_data'));
+  }
+
+  return {
+    status: 'success',
+    planName: readString(payload.plan_name),
+    isPersonal: payload.is_personal === true,
+    quotaTotal,
+    quotaRemaining,
+    monthly: readNumber(payload.monthly),
+    longterm: readNumber(payload.longterm),
+    daily: readNumber(payload.daily),
+    nextRefreshDate: readString(payload.next_refresh_date),
+    nextDueDate: readString(payload.next_due_date)
+  };
+};
+
+const renderQwenworkItems = (
+  quota: QwenworkQuotaState,
+  t: TFunction,
+  helpers: QuotaRenderHelpers
+): ReactNode => {
+  const { styles: styleMap, QuotaProgressBar } = helpers;
+  const { createElement: h, Fragment } = React;
+
+  const summary = h(
+    'div',
+    { key: 'summary', className: styleMap.codexPlan },
+    h('span', { className: styleMap.codexPlanLabel }, quota.planName ?? t('qwenwork_quota.plan_unknown'))
+  );
+
+  const nodes: ReactNode[] = [summary];
+
+  // The plan quota is the only counter with a limit, so it is the only row that
+  // can carry a meter.
+  if (quota.quotaTotal !== undefined && quota.quotaTotal > 0 && quota.quotaRemaining !== undefined) {
+    const usedPercent = Math.min(
+      100,
+      Math.max(0, ((quota.quotaTotal - quota.quotaRemaining) / quota.quotaTotal) * 100)
+    );
+    const resetDate = quota.nextRefreshDate ? formatQuotaResetDate(quota.nextRefreshDate) : '';
+    nodes.push(
+      h('div', { key: 'plan-quota', className: styleMap.quotaRow },
+        h('div', { className: styleMap.quotaRowHeader },
+          h('span', { className: styleMap.quotaModel }, t('qwenwork_quota.plan_quota')),
+          h('div', { className: styleMap.quotaMeta },
+            h('span', { className: styleMap.quotaAmount },
+              t('qwenwork_quota.quota_value', {
+                remaining: formatCreditAmount(quota.quotaRemaining),
+                total: formatCreditAmount(quota.quotaTotal)
+              })
+            ),
+            resetDate ? h('span', { className: styleMap.quotaReset }, resetDate) : null
+          )
+        ),
+        h(QuotaProgressBar, {
+          percent: 100 - usedPercent,
+          highThreshold: QUOTA_PROGRESS_HIGH_THRESHOLD,
+          mediumThreshold: QUOTA_PROGRESS_MEDIUM_THRESHOLD
+        })
+      )
+    );
+  }
+
+  // Wallet balances have no limit, so they are listed as plain amounts.
+  const wallets: Array<{ key: string; labelKey: string; value?: number }> = [
+    { key: 'monthly', labelKey: 'qwenwork_quota.wallet_monthly', value: quota.monthly },
+    { key: 'longterm', labelKey: 'qwenwork_quota.wallet_longterm', value: quota.longterm },
+    { key: 'daily', labelKey: 'qwenwork_quota.wallet_daily', value: quota.daily }
+  ];
+  for (const wallet of wallets) {
+    if (wallet.value === undefined) continue;
+    nodes.push(
+      h('div', { key: wallet.key, className: styleMap.quotaRow },
+        h('div', { className: styleMap.quotaRowHeader },
+          h('span', { className: styleMap.quotaModel }, t(wallet.labelKey)),
+          h('div', { className: styleMap.quotaMeta },
+            h('span', { className: styleMap.quotaAmount }, formatCreditAmount(wallet.value))
+          )
+        )
+      )
+    );
+  }
+
+  if (quota.nextDueDate) {
+    nodes.push(
+      h('div', { key: 'due', className: styleMap.quotaRow },
+        h('div', { className: styleMap.quotaRowHeader },
+          h('span', { className: styleMap.quotaModel }, t('qwenwork_quota.next_due')),
+          h('div', { className: styleMap.quotaMeta },
+            h('span', { className: styleMap.quotaReset }, formatQuotaResetDate(quota.nextDueDate))
+          )
+        )
+      )
+    );
+  }
+
+  return h(Fragment, null, ...nodes);
+};
+
+export const QWENWORK_CONFIG: QuotaConfig<QwenworkQuotaState, QwenworkQuotaState> = {
+  type: 'qwenwork',
+  i18nPrefix: 'qwenwork_quota',
+  cardIdleMessageKey: 'quota_management.card_idle_hint',
+  filterFn: (file) => isQwenworkFile(file) && !isDisabledAuthFile(file),
+  fetchQuota: fetchQwenworkQuota,
+  storeSelector: (state) => state.qwenworkQuota,
+  storeSetter: 'setQwenworkQuota',
+  buildLoadingState: () => ({ status: 'loading' }),
+  buildSuccessState: (data) => data,
+  buildErrorState: (message, status) => ({
+    status: 'error',
+    error: message,
+    errorStatus: status
+  }),
+  cardClassName: styles.qwenworkCard,
+  controlsClassName: styles.qwenworkControls,
+  controlClassName: styles.qwenworkControl,
+  gridClassName: styles.qwenworkGrid,
+  renderQuotaItems: renderQwenworkItems,
 };
 

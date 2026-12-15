@@ -116,6 +116,7 @@
 .geminiCliGrid,
 .kimiGrid,
 .lobsteraiGrid,
+.qwenworkGrid,
 .qoderGrid {
   display: grid;
   gap: $spacing-md;
@@ -132,6 +133,7 @@
 .geminiCliControls,
 .kimiControls,
 .lobsteraiControls,
+.qwenworkControls,
 .qoderControls {
   display: flex;
   gap: $spacing-md;
@@ -146,6 +148,7 @@
 .geminiCliControl,
 .kimiControl,
 .lobsteraiControl,
+.qwenworkControl,
 .qoderControl {
   display: flex;
   flex-direction: column;
@@ -286,6 +289,12 @@
   background-image: linear-gradient(180deg,
       rgba(254, 226, 226, 0.22),
       rgba(254, 226, 226, 0));
+}
+
+.qwenworkCard {
+  background-image: linear-gradient(180deg,
+      rgba(237, 233, 254, 0.22),
+      rgba(237, 233, 254, 0));
 }
 
 .qoderCard {

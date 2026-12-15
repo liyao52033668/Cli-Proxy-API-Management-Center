@@ -61,6 +61,10 @@ export function isQoderFile(file: AuthFileItem): boolean {
   return resolveAuthProvider(file) === 'qoder';
 }
 
+export function isQwenworkFile(file: AuthFileItem): boolean {
+  return resolveAuthProvider(file) === 'qwenwork';
+}
+
 export function isXaiFile(file: AuthFileItem): boolean {
   return resolveAuthProvider(file) === 'xai';
 }

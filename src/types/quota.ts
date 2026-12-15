@@ -422,6 +422,25 @@ export interface LobsterAIQuotaState {
   errorStatus?: number;
 }
 
+// QwenWork (千问办公) credit snapshot. The upstream reports the plan quota and
+// the per-wallet balances (monthly / long-term / daily), so all are kept.
+export interface QwenworkQuotaState {
+  status: 'idle' | 'loading' | 'success' | 'error';
+  planName?: string;
+  isPersonal?: boolean;
+  quotaTotal?: number;
+  quotaRemaining?: number;
+  monthly?: number;
+  longterm?: number;
+  daily?: number;
+  /** ISO timestamp; absent when the upstream omits it. */
+  nextRefreshDate?: string;
+  /** ISO timestamp; absent when the upstream omits it. */
+  nextDueDate?: string;
+  error?: string;
+  errorStatus?: number;
+}
+
 // Qoder official quota API payload types
 export interface QoderUserQuota {
   total?: number;

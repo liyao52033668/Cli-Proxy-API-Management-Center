@@ -28,7 +28,8 @@ export type OAuthProvider =
   | 'freebuff'
   | 'lobsterai'
   | 'alysis'
-  | 'meta';
+  | 'meta'
+  | 'qwenwork';
 
 export interface OAuthStartResponse {
   status?: 'ok' | 'wait' | 'error' | 'device_code';
@@ -112,7 +113,8 @@ const WEBUI_SUPPORTED: OAuthProvider[] = [
   'freebuff',
   'lobsterai',
   'alysis',
-  'meta'
+  'meta',
+  'qwenwork'
 ];
 const CALLBACK_PROVIDER_MAP: Partial<Record<OAuthProvider, string>> = {
   'gemini-cli': 'gemini'

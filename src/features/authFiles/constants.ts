@@ -130,6 +130,7 @@ export type QuotaProviderType =
   | 'kimi'
   | 'kiro'
   | 'lobsterai'
+  | 'qwenwork'
   | 'qoder'
   | 'xai';
 
@@ -146,6 +147,7 @@ export const QUOTA_PROVIDER_TYPES = new Set<QuotaProviderType>([
   'kimi',
   'kiro',
   'lobsterai',
+  'qwenwork',
   'qoder',
   'xai',
 ]);
@@ -341,6 +343,11 @@ export const TYPE_COLORS: Record<string, TypeColorSet> = {
     light: { bg: '#e0f2fe', text: '#075985', border: '1px solid #7dd3fc' },
     dark: { bg: '#0c4a6e', text: '#7dd3fc', border: '1px solid #0284c7' },
   },
+  // QwenWork (千问办公): 紫罗兰, matching the Qwen mark
+  qwenwork: {
+    light: { bg: '#ede9fe', text: '#5b21b6', border: '1px solid #c4b5fd' },
+    dark: { bg: '#4c1d95', text: '#c4b5fd', border: '1px solid #8b5cf6' },
+  },
   empty: {
     light: { bg: '#f5f5f5', text: '#616161', border: '1px solid #d4d4d4' },
     dark: { bg: '#424242', text: '#bdbdbd', border: '1px solid #737373' },
@@ -385,6 +392,7 @@ export const AUTH_FILE_ICONS: Record<string, AuthFileIconAsset> = {
   openai: { light: iconOpenaiLight, dark: iconOpenaiDark },
   qoder: iconQoder,
   qwen: iconQwen,
+  qwenwork: iconQwen,
   vertex: iconVertex,
   xai: iconGrok,
 };
@@ -510,6 +518,7 @@ export const DEFAULT_OAUTH_PROVIDER_PRESETS = [
   'lobsterai',
   'alysis',
   'meta',
+  'qwenwork',
 ];
 
 export const DEFAULT_OAUTH_PROVIDER_EXCLUDES = new Set([

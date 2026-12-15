@@ -23,6 +23,7 @@ import iconKiro from '@/assets/icons/kiro.svg';
 import iconLobsterai from '@/assets/icons/lobsterai.svg';
 import iconMeta from '@/assets/icons/meta.svg';
 import iconQoder from '@/assets/icons/qoder.svg';
+import iconQwen from '@/assets/icons/qwen.svg';
 import iconVertex from '@/assets/icons/vertex.svg';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -116,6 +117,7 @@ const PROVIDERS: { id: OAuthProvider; titleKey: string; hintKey: string; urlLabe
   { id: 'alysis', titleKey: 'auth_login.alysis_oauth_title', hintKey: 'auth_login.alysis_oauth_hint', urlLabelKey: 'auth_login.alysis_oauth_url_label', icon: iconAlysis },
   { id: 'kimi', titleKey: 'auth_login.kimi_oauth_title', hintKey: 'auth_login.kimi_oauth_hint', urlLabelKey: 'auth_login.kimi_oauth_url_label', icon: { light: iconKimiLight, dark: iconKimiDark } },
   { id: 'qoder', titleKey: 'auth_login.qoder_oauth_title', hintKey: 'auth_login.qoder_oauth_hint', urlLabelKey: 'auth_login.qoder_oauth_url_label', icon: iconQoder },
+  { id: 'qwenwork', titleKey: 'auth_login.qwenwork_oauth_title', hintKey: 'auth_login.qwenwork_oauth_hint', urlLabelKey: 'auth_login.qwenwork_oauth_url_label', icon: iconQwen },
   { id: 'codebuddy', titleKey: 'auth_login.codebuddy_oauth_title', hintKey: 'auth_login.codebuddy_oauth_hint', urlLabelKey: 'auth_login.codebuddy_oauth_url_label', icon: iconCodebuddy },
   { id: 'codebuddy-ai', titleKey: 'auth_login.codebuddy_ai_oauth_title', hintKey: 'auth_login.codebuddy_ai_oauth_hint', urlLabelKey: 'auth_login.codebuddy_ai_oauth_url_label', icon: iconCodebuddyAI },
   { id: 'codearts', titleKey: 'auth_login.codearts_oauth_title', hintKey: 'auth_login.codearts_oauth_hint', urlLabelKey: 'auth_login.codearts_oauth_url_label', icon: iconCodearts },
@@ -123,7 +125,7 @@ const PROVIDERS: { id: OAuthProvider; titleKey: string; hintKey: string; urlLabe
   { id: 'lobsterai', titleKey: 'auth_login.lobsterai_oauth_title', hintKey: 'auth_login.lobsterai_oauth_hint', urlLabelKey: 'auth_login.lobsterai_oauth_url_label', icon: iconLobsterai },
   { id: 'meta', titleKey: 'auth_login.meta_oauth_title', hintKey: 'auth_login.meta_oauth_hint', urlLabelKey: 'auth_login.meta_oauth_url_label', icon: iconMeta },
   { id: 'bt', titleKey: 'auth_login.bt_oauth_title', hintKey: 'auth_login.bt_oauth_hint', urlLabelKey: 'auth_login.bt_oauth_url_label', icon: iconBt },
-
+ 
 ];
 
 // Qoder uses device-code polling (no qoder:// callback). Keep callback UI only for

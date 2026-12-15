@@ -15,6 +15,7 @@ import type {
   KimiQuotaState,
   KiroQuotaState,
   LobsterAIQuotaState,
+  QwenworkQuotaState,
   QoderQuotaState,
   XaiQuotaState
 } from '@/types';
@@ -35,6 +36,7 @@ interface QuotaStoreState {
   kimiQuota: Record<string, KimiQuotaState>;
   kiroQuota: Record<string, KiroQuotaState>;
   lobsteraiQuota: Record<string, LobsterAIQuotaState>;
+  qwenworkQuota: Record<string, QwenworkQuotaState>;
   qoderQuota: Record<string, QoderQuotaState>;
   xaiQuota: Record<string, XaiQuotaState>;
   setAntigravityQuota: (updater: QuotaUpdater<Record<string, AntigravityQuotaState>>) => void;
@@ -49,6 +51,7 @@ interface QuotaStoreState {
   setKimiQuota: (updater: QuotaUpdater<Record<string, KimiQuotaState>>) => void;
   setKiroQuota: (updater: QuotaUpdater<Record<string, KiroQuotaState>>) => void;
   setLobsterAIQuota: (updater: QuotaUpdater<Record<string, LobsterAIQuotaState>>) => void;
+  setQwenworkQuota: (updater: QuotaUpdater<Record<string, QwenworkQuotaState>>) => void;
   setQoderQuota: (updater: QuotaUpdater<Record<string, QoderQuotaState>>) => void;
   setXaiQuota: (updater: QuotaUpdater<Record<string, XaiQuotaState>>) => void;
   clearQuotaCache: () => void;
@@ -74,6 +77,7 @@ export const useQuotaStore = create<QuotaStoreState>((set) => ({
   kimiQuota: {},
   kiroQuota: {},
   lobsteraiQuota: {},
+  qwenworkQuota: {},
   qoderQuota: {},
   xaiQuota: {},
   setAntigravityQuota: (updater) =>
@@ -124,6 +128,10 @@ export const useQuotaStore = create<QuotaStoreState>((set) => ({
     set((state) => ({
       lobsteraiQuota: resolveUpdater(updater, state.lobsteraiQuota)
     })),
+  setQwenworkQuota: (updater) =>
+    set((state) => ({
+      qwenworkQuota: resolveUpdater(updater, state.qwenworkQuota)
+    })),
   setQoderQuota: (updater) =>
     set((state) => ({
       qoderQuota: resolveUpdater(updater, state.qoderQuota)
@@ -146,6 +154,7 @@ export const useQuotaStore = create<QuotaStoreState>((set) => ({
       kimiQuota: {},
       kiroQuota: {},
       lobsteraiQuota: {},
+      qwenworkQuota: {},
       qoderQuota: {},
       xaiQuota: {}
     })
