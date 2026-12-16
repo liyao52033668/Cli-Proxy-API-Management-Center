@@ -5,6 +5,7 @@
 import type {
   AntigravityQuotaState,
   ClaudeQuotaState,
+  CodebuddyAiQuotaState,
   CodebuddyQuotaState,
   CodexQuotaState,
   CommandCodeQuotaState,
@@ -27,6 +28,7 @@ interface QuotaStoreState {
   antigravityQuota: Record<string, AntigravityQuotaState>;
   claudeQuota: Record<string, ClaudeQuotaState>;
   codebuddyQuota: Record<string, CodebuddyQuotaState>;
+  codebuddyAiQuota: Record<string, CodebuddyAiQuotaState>;
   commandCodeQuota: Record<string, CommandCodeQuotaState>;
   codexQuota: Record<string, CodexQuotaState>;
   copilotQuota: Record<string, CopilotQuotaState>;
@@ -42,6 +44,7 @@ interface QuotaStoreState {
   setAntigravityQuota: (updater: QuotaUpdater<Record<string, AntigravityQuotaState>>) => void;
   setClaudeQuota: (updater: QuotaUpdater<Record<string, ClaudeQuotaState>>) => void;
   setCodebuddyQuota: (updater: QuotaUpdater<Record<string, CodebuddyQuotaState>>) => void;
+  setCodebuddyAiQuota: (updater: QuotaUpdater<Record<string, CodebuddyAiQuotaState>>) => void;
   setCommandCodeQuota: (updater: QuotaUpdater<Record<string, CommandCodeQuotaState>>) => void;
   setCodexQuota: (updater: QuotaUpdater<Record<string, CodexQuotaState>>) => void;
   setCopilotQuota: (updater: QuotaUpdater<Record<string, CopilotQuotaState>>) => void;
@@ -68,6 +71,7 @@ export const useQuotaStore = create<QuotaStoreState>((set) => ({
   antigravityQuota: {},
   claudeQuota: {},
   codebuddyQuota: {},
+  codebuddyAiQuota: {},
   commandCodeQuota: {},
   codexQuota: {},
   copilotQuota: {},
@@ -91,6 +95,10 @@ export const useQuotaStore = create<QuotaStoreState>((set) => ({
   setCodebuddyQuota: (updater) =>
     set((state) => ({
       codebuddyQuota: resolveUpdater(updater, state.codebuddyQuota)
+    })),
+  setCodebuddyAiQuota: (updater) =>
+    set((state) => ({
+      codebuddyAiQuota: resolveUpdater(updater, state.codebuddyAiQuota)
     })),
   setCommandCodeQuota: (updater) =>
     set((state) => ({
@@ -145,6 +153,7 @@ export const useQuotaStore = create<QuotaStoreState>((set) => ({
       antigravityQuota: {},
       claudeQuota: {},
       codebuddyQuota: {},
+      codebuddyAiQuota: {},
       commandCodeQuota: {},
       codexQuota: {},
       copilotQuota: {},

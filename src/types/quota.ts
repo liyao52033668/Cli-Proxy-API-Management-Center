@@ -806,6 +806,38 @@ export interface CodebuddyQuotaState {
   errorStatus?: number;
 }
 
+// CodeBuddy AI (WorkBuddy AI, www.codebuddy.ai) reports the current cycle in a
+// summary payload and the per-package expiry batches in paid/free package lists.
+export interface CodebuddyAiQuotaExpiryBucket {
+  /** Calendar day in UTC+8 (YYYY-MM-DD). */
+  date: string;
+  /** Earliest expiry instant of this day, as an ISO timestamp. */
+  expiresAt: string;
+  remaining: number;
+  /**
+   * True when the date had to be inferred from the billing cycle end instead
+   * of the authoritative deduction/expiry timestamps.
+   */
+  estimated?: boolean;
+}
+
+export interface CodebuddyAiQuotaData {
+  planName?: string;
+  totalRemaining: number;
+  totalLimit: number;
+  expiryBuckets: CodebuddyAiQuotaExpiryBucket[];
+}
+
+export interface CodebuddyAiQuotaState {
+  status: 'idle' | 'loading' | 'success' | 'error';
+  planName?: string;
+  totalRemaining?: number;
+  totalLimit?: number;
+  expiryBuckets: CodebuddyAiQuotaExpiryBucket[];
+  error?: string;
+  errorStatus?: number;
+}
+
 // Command Code API payload types
 export interface CommandCodeQuotaRow {
   id: string;

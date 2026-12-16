@@ -117,6 +117,7 @@
 .kimiGrid,
 .lobsteraiGrid,
 .qwenworkGrid,
+.codebuddyAiGrid,
 .qoderGrid {
   display: grid;
   gap: $spacing-md;
@@ -134,6 +135,7 @@
 .kimiControls,
 .lobsteraiControls,
 .qwenworkControls,
+.codebuddyAiControls,
 .qoderControls {
   display: flex;
   gap: $spacing-md;
@@ -149,6 +151,7 @@
 .kimiControl,
 .lobsteraiControl,
 .qwenworkControl,
+.codebuddyAiControl,
 .qoderControl {
   display: flex;
   flex-direction: column;
@@ -295,6 +298,12 @@
   background-image: linear-gradient(180deg,
       rgba(237, 233, 254, 0.22),
       rgba(237, 233, 254, 0));
+}
+
+.codebuddyAiCard {
+  background-image: linear-gradient(180deg,
+      rgba(207, 250, 254, 0.22),
+      rgba(207, 250, 254, 0));
 }
 
 .qoderCard {

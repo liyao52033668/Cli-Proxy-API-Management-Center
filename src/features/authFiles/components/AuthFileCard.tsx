@@ -124,7 +124,9 @@ export function AuthFileCard(props: AuthFileCardProps) {
                   ? styles.kiroCard
                   : quotaType === 'qoder'
                     ? styles.qoderCard
-                    : '';
+                    : quotaType === 'codebuddy-ai'
+                      ? styles.codebuddyAiCard
+                      : '';
 
   const rawAuthIndex = file['auth_index'] ?? file.authIndex;
   const authIndexKey = normalizeAuthIndex(rawAuthIndex);

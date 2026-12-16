@@ -23,6 +23,9 @@ import type {
   ClaudeExtraUsage,
   ClaudeProfileResponse,
   ClaudeQuotaState,
+  CodebuddyAiQuotaData,
+  CodebuddyAiQuotaExpiryBucket,
+  CodebuddyAiQuotaState,
   CodebuddyQuotaData,
   CodebuddyQuotaRow,
   CodebuddyQuotaState,
@@ -102,6 +105,7 @@ import {
   getStatusFromError,
   isAntigravityFile,
   isClaudeFile,
+  isCodebuddyAiFile,
   isCodebuddyFile,
   isCommandCodeFile,
   isCodexFile,
@@ -168,7 +172,7 @@ import type { QuotaRenderHelpers } from './QuotaCard';
 
 type QuotaUpdater<T> = T | ((prev: T) => T);
 
-type QuotaType = 'antigravity' | 'claude' | 'codebuddy' | 'commandcode' | 'codex' | 'copilot' | 'cursor' | 'devin' | 'gemini-cli' | 'kimi' | 'kiro' | 'lobsterai' | 'qwenwork' | 'qoder' | 'xai';
+type QuotaType = 'antigravity' | 'claude' | 'codebuddy' | 'codebuddy-ai' | 'commandcode' | 'codex' | 'copilot' | 'cursor' | 'devin' | 'gemini-cli' | 'kimi' | 'kiro' | 'lobsterai' | 'qwenwork' | 'qoder' | 'xai';
 
 const QUOTA_PROGRESS_HIGH_THRESHOLD = 70;
 const QUOTA_PROGRESS_MEDIUM_THRESHOLD = 30;
@@ -182,6 +186,7 @@ export interface QuotaStore {
   antigravityQuota: Record<string, AntigravityQuotaState>;
   claudeQuota: Record<string, ClaudeQuotaState>;
   codebuddyQuota: Record<string, CodebuddyQuotaState>;
+  codebuddyAiQuota: Record<string, CodebuddyAiQuotaState>;
   commandCodeQuota: Record<string, CommandCodeQuotaState>;
   codexQuota: Record<string, CodexQuotaState>;
   copilotQuota: Record<string, CopilotQuotaState>;
@@ -197,6 +202,7 @@ export interface QuotaStore {
   setAntigravityQuota: (updater: QuotaUpdater<Record<string, AntigravityQuotaState>>) => void;
   setClaudeQuota: (updater: QuotaUpdater<Record<string, ClaudeQuotaState>>) => void;
   setCodebuddyQuota: (updater: QuotaUpdater<Record<string, CodebuddyQuotaState>>) => void;
+  setCodebuddyAiQuota: (updater: QuotaUpdater<Record<string, CodebuddyAiQuotaState>>) => void;
   setCommandCodeQuota: (updater: QuotaUpdater<Record<string, CommandCodeQuotaState>>) => void;
   setCodexQuota: (updater: QuotaUpdater<Record<string, CodexQuotaState>>) => void;
   setCopilotQuota: (updater: QuotaUpdater<Record<string, CopilotQuotaState>>) => void;
@@ -4222,5 +4228,733 @@ export const QWENWORK_CONFIG: QuotaConfig<QwenworkQuotaState, QwenworkQuotaState
   controlClassName: styles.qwenworkControl,
   gridClassName: styles.qwenworkGrid,
   renderQuotaItems: renderQwenworkItems,
+};
+
+// ---------------------------------------------------------------------------
+// CodeBuddy AI (WorkBuddy AI)
+// ---------------------------------------------------------------------------
+// The international CodeBuddy AI provider reports current-cycle totals through
+// `get-user-resource-summary` and per-batch expiry details through the paid/free
+// package endpoints. The legacy `get-user-resource` endpoint stays as a fallback.
+
+const CODEBUDDY_AI_SUMMARY_PATH = '/billing/meter/get-user-resource-summary';
+const CODEBUDDY_AI_PAID_PATH = '/billing/meter/get-user-resource-paid-packages';
+const CODEBUDDY_AI_FREE_PATH = '/billing/meter/get-user-resource-free-packages';
+const CODEBUDDY_AI_LEGACY_PATHS = [
+  '/billing/meter/get-user-resource',
+  '/v2/billing/meter/get-user-resource',
+];
+const CODEBUDDY_AI_DEFAULT_DOMAIN = 'www.codebuddy.ai';
+const CODEBUDDY_AI_CLIENT_VERSION = '5.12.5';
+const CODEBUDDY_AI_REQUEST_HEADERS = {
+  Accept: 'application/json',
+  'Content-Type': 'application/json',
+  'User-Agent': 'axios/1.16.1',
+  'X-Client-Version': CODEBUDDY_AI_CLIENT_VERSION,
+  'X-Client-Platform': 'windows',
+  'X-Client-Product': 'workbuddy-ai',
+};
+
+type CodebuddyAiCredential = {
+  accessToken: string;
+  userId: string;
+  domain: string;
+};
+
+type CodebuddyAiRequestResult = {
+  statusCode: number;
+  payload: Record<string, unknown> | null;
+  message: string;
+};
+
+type CodebuddyAiSummaryPackage = {
+  packageCode: string;
+  cycleRemain: number;
+};
+
+type CodebuddyAiSummary = {
+  planName?: string;
+  totalRemaining: number;
+  totalLimit: number;
+  packages: CodebuddyAiSummaryPackage[];
+};
+
+const isCodebuddyAiRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+const isCodebuddyAiCreditUnit = (value: unknown): boolean => {
+  if (value === undefined || value === null) return true;
+  if (typeof value !== 'string') return false;
+  const unit = value.trim().toLowerCase();
+  return unit === '' || unit === 'credit' || unit === 'credits';
+};
+
+const normalizeCodebuddyAiDomain = (raw: string): string => {
+  const value = raw.trim().toLowerCase();
+  if (!value) return CODEBUDDY_AI_DEFAULT_DOMAIN;
+  const withoutScheme = value.replace(/^[a-z][a-z0-9+.-]*:\/\//, '');
+  const host = withoutScheme.split('/')[0] ?? '';
+  return host || CODEBUDDY_AI_DEFAULT_DOMAIN;
+};
+
+const resolveCodebuddyAiBaseUrl = (domain: string): string => {
+  if (domain === 'workbuddy.ai' || domain.endsWith('.workbuddy.ai')) {
+    return 'https://www.workbuddy.ai';
+  }
+  return 'https://www.codebuddy.ai';
+};
+
+const CODEBUDDY_AI_CST_FORMATTER = new Intl.DateTimeFormat('en-US', {
+  timeZone: CODEBUDDY_TIME_ZONE,
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+  second: '2-digit',
+  hourCycle: 'h23',
+});
+
+const readCodebuddyAiCstParts = (ms: number) => {
+  const parts = CODEBUDDY_AI_CST_FORMATTER.formatToParts(new Date(ms));
+  const read = (type: string): string => parts.find((part) => part.type === type)?.value ?? '';
+  return {
+    year: read('year'),
+    month: read('month'),
+    day: read('day'),
+    hour: read('hour'),
+    minute: read('minute'),
+    second: read('second'),
+  };
+};
+
+const formatCodebuddyAiCstDate = (ms: number): string => {
+  const { year, month, day } = readCodebuddyAiCstParts(ms);
+  return `${year}-${month}-${day}`;
+};
+
+const formatCodebuddyAiCstDateTime = (ms: number): string => {
+  const { year, month, day, hour, minute, second } = readCodebuddyAiCstParts(ms);
+  return `${year}-${month}-${day} ${hour}:${minute}:${second}`;
+};
+
+const decodeCodebuddyAiJwtSubject = (token: string): string => {
+  const parts = token.split('.');
+  if (parts.length < 2) return '';
+  try {
+    const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+    const padded = base64.padEnd(Math.ceil(base64.length / 4) * 4, '=');
+    const payload: unknown = JSON.parse(atob(padded));
+    return isCodebuddyAiRecord(payload) ? normalizeStringValue(payload.sub) ?? '' : '';
+  } catch {
+    return '';
+  }
+};
+
+const parseCodebuddyAiAuthRecord = (
+  record: Record<string, unknown> | null
+): CodebuddyAiCredential => {
+  const nested = record && isCodebuddyAiRecord(record.token) ? record.token : null;
+  const read = (...keys: string[]): string => {
+    for (const source of [record, nested]) {
+      if (!source) continue;
+      for (const key of keys) {
+        const value = normalizeStringValue(source[key]);
+        if (value) return value;
+      }
+    }
+    return '';
+  };
+  return {
+    accessToken: read('access_token', 'accessToken'),
+    userId: read('user_id', 'userId'),
+    domain: read('domain'),
+  };
+};
+
+const loadCodebuddyAiCredential = async (file: AuthFileItem): Promise<CodebuddyAiCredential> => {
+  let download: Record<string, unknown> | null;
+  try {
+    download = await authFilesApi.downloadJsonObject(file.name);
+  } catch {
+    download = null;
+  }
+  const fromDownload = parseCodebuddyAiAuthRecord(download);
+  const accessToken =
+    fromDownload.accessToken ||
+    normalizeStringValue(file['access_token'] ?? file['accessToken']) ||
+    '';
+  const explicitUserId =
+    fromDownload.userId || normalizeStringValue(file['user_id'] ?? file['userId']) || '';
+  const domain = normalizeCodebuddyAiDomain(
+    fromDownload.domain || normalizeStringValue(file['domain']) || ''
+  );
+  return {
+    accessToken,
+    userId: explicitUserId || decodeCodebuddyAiJwtSubject(accessToken),
+    domain,
+  };
+};
+
+const createCodebuddyAiRequestId = (): string => {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID().replace(/-/g, '');
+  }
+  let id = '';
+  for (let index = 0; index < 32; index += 1) {
+    id += Math.floor(Math.random() * 16).toString(16);
+  }
+  return id;
+};
+
+const buildCodebuddyAiHeaders = (
+  credential: CodebuddyAiCredential,
+  includeAcceptLanguage: boolean
+): Record<string, string> => {
+  const headers: Record<string, string> = {
+    ...CODEBUDDY_AI_REQUEST_HEADERS,
+    Authorization: `Bearer ${credential.accessToken}`,
+    'X-Request-ID': createCodebuddyAiRequestId(),
+    'X-Domain': credential.domain,
+  };
+  if (includeAcceptLanguage) {
+    headers['Accept-Language'] = 'en';
+  }
+  if (credential.userId) {
+    headers['X-User-Id'] = credential.userId;
+  }
+  return headers;
+};
+
+const requestCodebuddyAiJson = async (
+  credential: CodebuddyAiCredential,
+  authIndex: string | null,
+  path: string,
+  body: Record<string, unknown>,
+  includeAcceptLanguage: boolean
+): Promise<CodebuddyAiRequestResult> => {
+  const result = await apiCallApi.request({
+    ...(authIndex ? { authIndex } : {}),
+    method: 'POST',
+    url: `${resolveCodebuddyAiBaseUrl(credential.domain)}${path}`,
+    header: buildCodebuddyAiHeaders(credential, includeAcceptLanguage),
+    data: JSON.stringify(body),
+  });
+  return {
+    statusCode: result.statusCode,
+    payload: isCodebuddyAiRecord(result.body) ? result.body : null,
+    message: getApiCallErrorMessage(result),
+  };
+};
+
+const assertCodebuddyAiResponseSuccess = (response: CodebuddyAiRequestResult): void => {
+  if (response.statusCode < 200 || response.statusCode >= 300) {
+    throw createStatusError(response.message, response.statusCode);
+  }
+};
+
+const readCodebuddyAiEnvelope = (
+  payload: Record<string, unknown> | null
+): { code: number; msg: string; data: unknown } => {
+  if (!payload) return { code: 1, msg: '', data: null };
+  const hasCode = payload.code !== undefined && payload.code !== null;
+  const parsedCode = hasCode ? Number(payload.code) : payload.data !== undefined ? 0 : 1;
+  return {
+    code: Number.isFinite(parsedCode) ? parsedCode : 1,
+    msg: normalizeStringValue(payload.msg ?? payload.message ?? payload.error) ?? '',
+    data: payload.data ?? null,
+  };
+};
+
+const resolveCodebuddyAiExpiry = (
+  account: Record<string, unknown>
+): { ms: number; estimated: boolean } | null => {
+  const deductionMs = parseCodebuddyInstantMs(account.DeductionEndTime);
+  if (deductionMs !== null) return { ms: deductionMs, estimated: false };
+  const expiredMs = parseCodebuddyInstantMs(account.ExpiredTime);
+  if (expiredMs !== null) return { ms: expiredMs, estimated: false };
+  const cycleMs = parseCodebuddyInstantMs(account.CycleEndTime);
+  if (cycleMs !== null) return { ms: cycleMs, estimated: true };
+  return null;
+};
+
+const resolveCodebuddyAiDetailRemain = (account: Record<string, unknown>): number => {
+  const preciseCycle = toCodebuddyNumber(account.CycleCapacityRemainPrecise);
+  const plainCycle = toCodebuddyNumber(account.CycleCapacityRemain);
+  if (preciseCycle > 0 || plainCycle > 0) {
+    return preciseCycle > 0 ? preciseCycle : plainCycle;
+  }
+  const precise = toCodebuddyNumber(account.CapacityRemainPrecise);
+  if (precise > 0) return precise;
+  return toCodebuddyNumber(account.CapacityRemain);
+};
+
+const addCodebuddyAiExpiryBucket = (
+  buckets: Map<string, CodebuddyAiQuotaExpiryBucket>,
+  endMs: number,
+  remaining: number,
+  estimated: boolean
+): void => {
+  const date = formatCodebuddyAiCstDate(endMs);
+  const expiresAt = new Date(endMs).toISOString();
+  const existing = buckets.get(date);
+  if (!existing) {
+    buckets.set(date, {
+      date,
+      expiresAt,
+      remaining,
+      ...(estimated ? { estimated: true } : {}),
+    });
+    return;
+  }
+  if (endMs < new Date(existing.expiresAt).getTime()) {
+    existing.expiresAt = expiresAt;
+  }
+  existing.remaining += remaining;
+  if (estimated) existing.estimated = true;
+};
+
+const sortCodebuddyAiBuckets = (
+  buckets: Map<string, CodebuddyAiQuotaExpiryBucket>
+): CodebuddyAiQuotaExpiryBucket[] =>
+  Array.from(buckets.values()).sort((left, right) =>
+    left.date < right.date ? -1 : left.date > right.date ? 1 : 0
+  );
+
+const buildCodebuddyAiExpiryBuckets = (
+  details: Record<string, unknown>[],
+  remainByCode: Map<string, number>,
+  nowMs: number
+): CodebuddyAiQuotaExpiryBucket[] => {
+  type MergedBatch = {
+    packageCode: string;
+    remain: number;
+    endMs: number;
+    estimated: boolean;
+  };
+  const merged = new Map<string, MergedBatch>();
+
+  for (const detail of details) {
+    if (!isCodebuddyAiCreditUnit(detail.CapacityUnit)) continue;
+    const expiry = resolveCodebuddyAiExpiry(detail);
+    if (!expiry || expiry.ms <= nowMs) continue;
+    const packageCode = normalizeStringValue(detail.PackageCode) ?? '';
+    const mergeKey = `${packageCode}|${Math.floor(expiry.ms / 1000)}`;
+    const remain = resolveCodebuddyAiDetailRemain(detail);
+    const current = merged.get(mergeKey);
+    if (!current || remain > current.remain) {
+      merged.set(mergeKey, {
+        packageCode,
+        remain,
+        endMs: expiry.ms,
+        estimated: expiry.estimated,
+      });
+    }
+  }
+
+  const futurePerCode = new Map<string, number>();
+  for (const batch of merged.values()) {
+    futurePerCode.set(batch.packageCode, (futurePerCode.get(batch.packageCode) ?? 0) + 1);
+  }
+
+  const buckets = new Map<string, CodebuddyAiQuotaExpiryBucket>();
+  for (const batch of merged.values()) {
+    let remain = batch.remain;
+    if (remain <= 0 && (futurePerCode.get(batch.packageCode) ?? 0) === 1) {
+      remain = remainByCode.get(batch.packageCode) ?? 0;
+    }
+    if (remain <= 0) continue;
+    addCodebuddyAiExpiryBucket(buckets, batch.endMs, remain, batch.estimated);
+  }
+
+  return sortCodebuddyAiBuckets(buckets);
+};
+
+const fetchCodebuddyAiSummary = async (
+  credential: CodebuddyAiCredential,
+  authIndex: string | null,
+  t: TFunction
+): Promise<CodebuddyAiSummary> => {
+  const response = await requestCodebuddyAiJson(
+    credential,
+    authIndex,
+    CODEBUDDY_AI_SUMMARY_PATH,
+    {},
+    true
+  );
+  assertCodebuddyAiResponseSuccess(response);
+  const envelope = readCodebuddyAiEnvelope(response.payload);
+  if (envelope.code !== 0) {
+    throw new Error(envelope.msg || t('codebuddy_ai_quota.empty_data'));
+  }
+  const data = isCodebuddyAiRecord(envelope.data) ? envelope.data : null;
+  if (!data) {
+    return { planName: undefined, totalRemaining: 0, totalLimit: 0, packages: [] };
+  }
+
+  const rawPackages = Array.isArray(data.Packages) ? data.Packages : [];
+  const remainByCode = new Map<string, number>();
+  let totalRemaining = 0;
+  let totalLimit = 0;
+
+  for (const raw of rawPackages) {
+    if (!isCodebuddyAiRecord(raw)) continue;
+    if (!isCodebuddyAiCreditUnit(raw.CapacityUnit)) continue;
+    const total = toCodebuddyNumber(raw.CycleTotalCapacity);
+    let remain = toCodebuddyNumber(raw.CycleRemainCapacity);
+    if (total > 0 && remain > total) remain = total;
+    totalRemaining += remain;
+    totalLimit += total;
+    const packageCode = normalizeStringValue(raw.PackageCode) ?? '';
+    if (!packageCode) continue;
+    remainByCode.set(packageCode, remain);
+  }
+
+  return {
+    planName: normalizeStringValue(data.SubscriptionPackageName) ?? undefined,
+    totalRemaining,
+    totalLimit,
+    packages: Array.from(remainByCode.entries()).map(([packageCode, cycleRemain]) => ({
+      packageCode,
+      cycleRemain,
+    })),
+  };
+};
+
+const fetchCodebuddyAiPackageDetails = async (
+  credential: CodebuddyAiCredential,
+  authIndex: string | null,
+  packageCodes: string[],
+  nowMs: number
+): Promise<Record<string, unknown>[]> => {
+  const today = formatCodebuddyAiCstDate(nowMs);
+  const paidBody = {
+    PageNumber: 1,
+    PageSize: 200,
+    PackageCodes: packageCodes,
+    Status: [0, 3],
+    NeedRenewInfo: true,
+  };
+  const freeBody = {
+    PageNumber: 1,
+    PageSize: 200,
+    PackageCodes: packageCodes,
+    Status: [0, 3],
+    SlicePeriodStartTime: `${today} 00:00:00`,
+    SlicePeriodEndTime: `${today} 23:59:59`,
+  };
+  const responses = await Promise.all([
+    requestCodebuddyAiJson(credential, authIndex, CODEBUDDY_AI_PAID_PATH, paidBody, true).catch(
+      () => null
+    ),
+    requestCodebuddyAiJson(credential, authIndex, CODEBUDDY_AI_FREE_PATH, freeBody, true).catch(
+      () => null
+    ),
+  ]);
+
+  const accounts: Record<string, unknown>[] = [];
+  for (const response of responses) {
+    if (!response || response.statusCode < 200 || response.statusCode >= 300) continue;
+    const envelope = readCodebuddyAiEnvelope(response.payload);
+    if (envelope.code !== 0) continue;
+    const data = isCodebuddyAiRecord(envelope.data) ? envelope.data : null;
+    const list = data && Array.isArray(data.Accounts) ? data.Accounts : [];
+    for (const item of list) {
+      if (isCodebuddyAiRecord(item)) accounts.push(item);
+    }
+  }
+  return accounts;
+};
+
+const buildCodebuddyAiLegacyQuota = (
+  payload: Record<string, unknown> | null,
+  nowMs: number,
+  t: TFunction
+): CodebuddyAiQuotaData => {
+  const envelope = readCodebuddyAiEnvelope(payload);
+  if (envelope.code !== 0) {
+    throw new Error(envelope.msg || t('codebuddy_ai_quota.empty_data'));
+  }
+  const data = isCodebuddyAiRecord(envelope.data) ? envelope.data : null;
+  const response = data && isCodebuddyAiRecord(data.Response) ? data.Response : null;
+  const responseData = response && isCodebuddyAiRecord(response.Data) ? response.Data : null;
+  const rawAccounts =
+    responseData && Array.isArray(responseData.Accounts) ? responseData.Accounts : [];
+
+  let totalRemaining = 0;
+  let totalLimit = 0;
+  const buckets = new Map<string, CodebuddyAiQuotaExpiryBucket>();
+
+  for (const raw of rawAccounts) {
+    if (!isCodebuddyAiRecord(raw)) continue;
+    if (!isCodebuddyAiCreditUnit(raw.CapacityUnit)) continue;
+
+    const cycleSize = toCodebuddyNumber(raw.CycleCapacitySize);
+    let remain: number;
+    let size: number;
+    if (cycleSize > 0) {
+      size = cycleSize;
+      remain = Math.min(toCodebuddyNumber(raw.CycleCapacityRemain), size);
+      let used = size - remain;
+      const cycleUsed = toCodebuddyNumber(raw.CycleCapacityUsed);
+      if (cycleUsed > used) {
+        used = cycleUsed;
+        if (size >= used) remain = size - used;
+      }
+    } else {
+      remain = toCodebuddyNumber(raw.CapacityRemain);
+      size = toCodebuddyNumber(raw.CapacitySize);
+    }
+    if (size < remain) size = remain;
+
+    totalRemaining += remain;
+    totalLimit += size;
+
+    if (remain <= 0) continue;
+    const expiry = resolveCodebuddyAiExpiry(raw);
+    if (!expiry || expiry.ms <= nowMs) continue;
+    addCodebuddyAiExpiryBucket(buckets, expiry.ms, remain, expiry.estimated);
+  }
+
+  return {
+    totalRemaining,
+    totalLimit,
+    expiryBuckets: sortCodebuddyAiBuckets(buckets),
+  };
+};
+
+const fetchCodebuddyAiLegacyQuota = async (
+  credential: CodebuddyAiCredential,
+  authIndex: string | null,
+  t: TFunction
+): Promise<CodebuddyAiQuotaData> => {
+  const nowMs = Date.now();
+  const body = {
+    PageNumber: 1,
+    PageSize: 100,
+    ProductCode: 'p_tcaca',
+    Status: [0, 3],
+    PackageEndTimeRangeBegin: formatCodebuddyAiCstDateTime(nowMs),
+    PackageEndTimeRangeEnd: formatCodebuddyAiCstDateTime(
+      nowMs + 101 * 365 * 24 * 60 * 60 * 1000
+    ),
+  };
+
+  let lastError: unknown = null;
+  for (const path of CODEBUDDY_AI_LEGACY_PATHS) {
+    let response: CodebuddyAiRequestResult;
+    try {
+      response = await requestCodebuddyAiJson(credential, authIndex, path, body, false);
+    } catch (err) {
+      lastError = err;
+      continue;
+    }
+    if (response.statusCode === 404) {
+      lastError = createStatusError(response.message, response.statusCode);
+      continue;
+    }
+    assertCodebuddyAiResponseSuccess(response);
+    return buildCodebuddyAiLegacyQuota(response.payload, nowMs, t);
+  }
+  throw lastError instanceof Error
+    ? lastError
+    : new Error(t('codebuddy_ai_quota.empty_data'));
+};
+
+const fetchCodebuddyAiQuotaSnapshot = async (
+  credential: CodebuddyAiCredential,
+  authIndex: string | null,
+  t: TFunction
+): Promise<CodebuddyAiQuotaData> => {
+  let summary: CodebuddyAiSummary;
+  try {
+    summary = await fetchCodebuddyAiSummary(credential, authIndex, t);
+  } catch (err) {
+    if (getStatusFromError(err) === 401) throw err;
+    try {
+      return await fetchCodebuddyAiLegacyQuota(credential, authIndex, t);
+    } catch (legacyErr) {
+      if (getStatusFromError(legacyErr) === 401) throw legacyErr;
+      throw err;
+    }
+  }
+
+  const nowMs = Date.now();
+  const packageCodes = summary.packages.map((pkg) => pkg.packageCode);
+  const details = await fetchCodebuddyAiPackageDetails(
+    credential,
+    authIndex,
+    packageCodes,
+    nowMs
+  );
+  const remainByCode = new Map(
+    summary.packages.map((pkg) => [pkg.packageCode, pkg.cycleRemain] as const)
+  );
+  return {
+    planName: summary.planName,
+    totalRemaining: summary.totalRemaining,
+    totalLimit: summary.totalLimit,
+    expiryBuckets: buildCodebuddyAiExpiryBuckets(details, remainByCode, nowMs),
+  };
+};
+
+const refreshCodebuddyAiAuth = async (
+  file: AuthFileItem,
+  authIndex: string | null
+): Promise<boolean> => {
+  try {
+    const result = await authFilesApi.refreshAuthFile(file.name, authIndex ?? undefined);
+    return result?.ok === true || result?.status === 'ok';
+  } catch {
+    return false;
+  }
+};
+
+const fetchCodebuddyAiQuota = async (
+  file: AuthFileItem,
+  t: TFunction
+): Promise<CodebuddyAiQuotaData> => {
+  const authIndex = normalizeAuthIndex(file['auth_index'] ?? file.authIndex);
+  const credential = await loadCodebuddyAiCredential(file);
+  if (!credential.accessToken) {
+    throw new Error(t('codebuddy_ai_quota.missing_credential'));
+  }
+
+  try {
+    return await fetchCodebuddyAiQuotaSnapshot(credential, authIndex, t);
+  } catch (err) {
+    if (getStatusFromError(err) !== 401) throw err;
+    const refreshed = await refreshCodebuddyAiAuth(file, authIndex);
+    if (!refreshed) throw err;
+    const nextCredential = await loadCodebuddyAiCredential(file);
+    if (!nextCredential.accessToken || nextCredential.accessToken === credential.accessToken) {
+      throw err;
+    }
+    return fetchCodebuddyAiQuotaSnapshot(nextCredential, authIndex, t);
+  }
+};
+
+const renderCodebuddyAiItems = (
+  quota: CodebuddyAiQuotaState,
+  t: TFunction,
+  helpers: QuotaRenderHelpers
+): ReactNode => {
+  const { styles: styleMap, QuotaProgressBar } = helpers;
+  const { createElement: h, Fragment } = React;
+  const totalRemaining = quota.totalRemaining ?? 0;
+  const totalLimit = quota.totalLimit ?? 0;
+  const remainingPercent =
+    totalLimit > 0
+      ? Math.max(0, Math.min(100, Math.round((totalRemaining / totalLimit) * 100)))
+      : null;
+
+  const nodes: ReactNode[] = [
+    h(
+      'div',
+      { key: 'plan', className: styleMap.codexPlan },
+      h('span', { className: styleMap.codexPlanLabel }, t('codebuddy_ai_quota.plan_label')),
+      h(
+        'span',
+        { className: styleMap.codexPlanValue },
+        quota.planName ?? t('codebuddy_ai_quota.plan_unknown')
+      )
+    ),
+    h(
+      'div',
+      { key: 'remaining', className: styleMap.quotaRow },
+      h(
+        'div',
+        { className: styleMap.quotaRowHeader },
+        h('span', { className: styleMap.quotaModel }, t('codebuddy_ai_quota.remaining')),
+        h(
+          'div',
+          { className: styleMap.quotaMeta },
+          h(
+            'span',
+            { className: styleMap.quotaAmount },
+            t('codebuddy_ai_quota.quota_value', {
+              remaining: formatCreditAmount(totalRemaining),
+              total: formatCreditAmount(totalLimit),
+            })
+          ),
+          remainingPercent === null
+            ? null
+            : h('span', { className: styleMap.quotaPercent }, `${remainingPercent}%`)
+        )
+      ),
+      remainingPercent === null
+        ? null
+        : h(QuotaProgressBar, {
+            percent: remainingPercent,
+            highThreshold: QUOTA_PROGRESS_HIGH_THRESHOLD,
+            mediumThreshold: QUOTA_PROGRESS_MEDIUM_THRESHOLD,
+          })
+    ),
+  ];
+
+  const buckets = quota.expiryBuckets ?? [];
+  if (buckets.length === 0) {
+    nodes.push(
+      h(
+        'div',
+        { key: 'expiry-empty', className: styleMap.quotaMessage },
+        t('codebuddy_ai_quota.no_expiry')
+      )
+    );
+  } else {
+    for (const bucket of buckets) {
+      const dateLabel = formatQuotaExpiryDate(bucket.expiresAt, {
+        timeZone: CODEBUDDY_TIME_ZONE,
+      });
+      const label = bucket.estimated
+        ? t('codebuddy_ai_quota.expires_estimated', { date: dateLabel })
+        : t('codebuddy_ai_quota.expires_on', { date: dateLabel });
+      nodes.push(
+        h(
+          'div',
+          { key: `expiry-${bucket.date}`, className: styleMap.quotaRow },
+          h(
+            'div',
+            { className: styleMap.quotaRowHeader },
+            h('span', { className: styleMap.quotaModel }, label),
+            h(
+              'div',
+              { className: styleMap.quotaMeta },
+              h(
+                'span',
+                { className: styleMap.quotaAmount },
+                formatCreditAmount(bucket.remaining)
+              )
+            )
+          )
+        )
+      );
+    }
+  }
+
+  return h(Fragment, null, ...nodes);
+};
+
+export const CODEBUDDY_AI_CONFIG: QuotaConfig<CodebuddyAiQuotaState, CodebuddyAiQuotaData> = {
+  type: 'codebuddy-ai',
+  i18nPrefix: 'codebuddy_ai_quota',
+  cardIdleMessageKey: 'quota_management.card_idle_hint',
+  filterFn: (file) => isCodebuddyAiFile(file) && !isDisabledAuthFile(file),
+  fetchQuota: fetchCodebuddyAiQuota,
+  storeSelector: (state) => state.codebuddyAiQuota,
+  storeSetter: 'setCodebuddyAiQuota',
+  buildLoadingState: () => ({ status: 'loading', expiryBuckets: [] }),
+  buildSuccessState: (data) => ({ status: 'success', ...data }),
+  buildErrorState: (message, status) => ({
+    status: 'error',
+    expiryBuckets: [],
+    error: message,
+    errorStatus: status,
+  }),
+  cardClassName: styles.codebuddyAiCard,
+  controlsClassName: styles.codebuddyAiControls,
+  controlClassName: styles.codebuddyAiControl,
+  gridClassName: styles.codebuddyAiGrid,
+  renderQuotaItems: renderCodebuddyAiItems,
 };
 

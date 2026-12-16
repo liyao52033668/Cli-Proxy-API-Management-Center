@@ -6,6 +6,7 @@ import {
   ANTIGRAVITY_CONFIG,
   CLAUDE_CONFIG,
   CODEBUDDY_CONFIG,
+  CODEBUDDY_AI_CONFIG,
   CODEX_CONFIG,
   COMMAND_CODE_CONFIG,
   COPILOT_CONFIG,
@@ -95,6 +96,12 @@ export function QuotaPage() {
       />
       <QuotaSection
         config={CODEBUDDY_CONFIG}
+        files={files}
+        loading={loading}
+        disabled={disableControls}
+      />
+      <QuotaSection
+        config={CODEBUDDY_AI_CONFIG}
         files={files}
         loading={loading}
         disabled={disableControls}

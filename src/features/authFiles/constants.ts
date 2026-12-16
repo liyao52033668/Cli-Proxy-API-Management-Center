@@ -121,6 +121,7 @@ export type QuotaProviderType =
   | 'antigravity'
   | 'claude'
   | 'codebuddy'
+  | 'codebuddy-ai'
   | 'commandcode'
   | 'codex'
   | 'copilot'
@@ -138,6 +139,7 @@ export const QUOTA_PROVIDER_TYPES = new Set<QuotaProviderType>([
   'antigravity',
   'claude',
   'codebuddy',
+  'codebuddy-ai',
   'commandcode',
   'codex',
   'copilot',
@@ -157,6 +159,9 @@ export const resolveQuotaProviderType = (providerOrFilter: string): QuotaProvide
   const key = providerOrFilter.trim().toLowerCase().replace(/_/g, '-');
   if (key === 'github' || key === 'github-copilot' || key === 'copilot') {
     return 'copilot';
+  }
+  if (key === 'codebuddyai') {
+    return 'codebuddy-ai';
   }
   if (QUOTA_PROVIDER_TYPES.has(key as QuotaProviderType)) {
     return key as QuotaProviderType;

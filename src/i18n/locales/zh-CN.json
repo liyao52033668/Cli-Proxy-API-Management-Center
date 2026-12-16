@@ -2529,5 +2529,22 @@
     "top_up_package": "加量包",
     "expires_hint": "到期 {{hint}}",
     "remaining": "剩余额度"
+  },
+  "codebuddy_ai_quota": {
+    "title": "CodeBuddy AI 额度",
+    "empty_title": "暂无 CodeBuddy AI 凭证",
+    "empty_desc": "添加 CodeBuddy AI 凭证后即可查询额度。",
+    "idle": "点击查询 CodeBuddy AI 额度",
+    "loading": "正在查询 CodeBuddy AI 额度…",
+    "load_failed": "CodeBuddy AI 额度查询失败：{{message}}",
+    "missing_credential": "凭证缺少 access token，请重新登录",
+    "empty_data": "未找到有效的 CodeBuddy AI 额度数据",
+    "plan_label": "套餐",
+    "plan_unknown": "未知套餐",
+    "remaining": "剩余额度",
+    "quota_value": "{{remaining}} / {{total}}",
+    "expires_on": "{{date}} 到期",
+    "expires_estimated": "{{date}} 到期（按计量周期推算）",
+    "no_expiry": "暂无到期批次"
   }
 }

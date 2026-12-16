@@ -2545,5 +2545,22 @@
     "top_up_package": "加量包",
     "expires_hint": "到期 {{hint}}",
     "remaining": "剩餘配額"
+  },
+  "codebuddy_ai_quota": {
+    "title": "CodeBuddy AI 配額",
+    "empty_title": "暫無 CodeBuddy AI 憑證",
+    "empty_desc": "新增 CodeBuddy AI 憑證後即可查詢配額。",
+    "idle": "點擊查詢 CodeBuddy AI 配額",
+    "loading": "正在查詢 CodeBuddy AI 配額…",
+    "load_failed": "CodeBuddy AI 配額查詢失敗：{{message}}",
+    "missing_credential": "憑證缺少 access token，請重新登入",
+    "empty_data": "找不到有效的 CodeBuddy AI 配額資料",
+    "plan_label": "方案",
+    "plan_unknown": "未知方案",
+    "remaining": "剩餘配額",
+    "quota_value": "{{remaining}} / {{total}}",
+    "expires_on": "{{date}} 到期",
+    "expires_estimated": "{{date}} 到期（依計量週期推算）",
+    "no_expiry": "暫無到期批次"
   }
 }

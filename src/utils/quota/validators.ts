@@ -24,6 +24,11 @@ export function isCodebuddyFile(file: AuthFileItem): boolean {
   return resolveAuthProvider(file) === 'codebuddy';
 }
 
+export function isCodebuddyAiFile(file: AuthFileItem): boolean {
+  const provider = resolveAuthProvider(file);
+  return provider === 'codebuddy-ai' || provider === 'codebuddyai';
+}
+
 export function isCommandCodeFile(file: AuthFileItem): boolean {
   return resolveAuthProvider(file) === 'commandcode';
 }

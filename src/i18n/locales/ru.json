@@ -2518,5 +2518,22 @@
     "top_up_package": "Пакет пополнения",
     "expires_hint": "истекает {{hint}}",
     "remaining": "Остаток"
+  },
+  "codebuddy_ai_quota": {
+    "title": "Квота CodeBuddy AI",
+    "empty_title": "Нет учетных данных CodeBuddy AI",
+    "empty_desc": "Добавьте учетные данные CodeBuddy AI для проверки квоты.",
+    "idle": "Нажмите, чтобы проверить квоту CodeBuddy AI",
+    "loading": "Загрузка квоты CodeBuddy AI…",
+    "load_failed": "Ошибка квоты CodeBuddy AI: {{message}}",
+    "missing_credential": "В учетных данных отсутствует access token, войдите заново",
+    "empty_data": "Нет данных о квоте CodeBuddy AI",
+    "plan_label": "Тариф",
+    "plan_unknown": "Неизвестный тариф",
+    "remaining": "Остаток кредитов",
+    "quota_value": "{{remaining}} / {{total}}",
+    "expires_on": "Истекает {{date}}",
+    "expires_estimated": "Истекает {{date}} (оценка по циклу)",
+    "no_expiry": "Нет пакетов с датой истечения"
   }
 }

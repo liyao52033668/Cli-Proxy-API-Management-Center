@@ -2525,5 +2525,22 @@
     "top_up_package": "Top-up package",
     "expires_hint": "expires {{hint}}",
     "remaining": "Remaining"
+  },
+  "codebuddy_ai_quota": {
+    "title": "CodeBuddy AI Quota",
+    "empty_title": "No CodeBuddy AI credentials",
+    "empty_desc": "Add a CodeBuddy AI credential to query quota.",
+    "idle": "Click to query CodeBuddy AI quota",
+    "loading": "Loading CodeBuddy AI quota…",
+    "load_failed": "CodeBuddy AI quota failed: {{message}}",
+    "missing_credential": "Credential is missing an access token, please sign in again",
+    "empty_data": "No valid CodeBuddy AI quota data",
+    "plan_label": "Plan",
+    "plan_unknown": "Unknown plan",
+    "remaining": "Remaining credits",
+    "quota_value": "{{remaining}} / {{total}}",
+    "expires_on": "Expires {{date}}",
+    "expires_estimated": "Expires {{date}} (estimated from cycle)",
+    "no_expiry": "No expiry batches"
   }
 }
