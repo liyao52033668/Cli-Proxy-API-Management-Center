@@ -975,7 +975,13 @@
     "item_campaign": "Бонус акции",
     "item_bonus": "Бонус",
     "item_invitation": "Награда за приглашение",
-    "item_boost": "Пакет ускорения"
+    "item_boost": "Пакет ускорения",
+    "auto_checkin_label": "Автоотметка",
+    "auto_checkin_hint": "При включении раз в день автоматически получает ежедневную награду LobsterAI для всех учётных данных; при отключении автоматическая отметка не выполняется",
+    "auto_checkin_enabled": "Автоотметка LobsterAI включена",
+    "auto_checkin_disabled": "Автоотметка LobsterAI отключена",
+    "auto_checkin_load_failed": "Не удалось получить статус автоотметки: {{message}}",
+    "auto_checkin_update_failed": "Не удалось обновить настройку автоотметки: {{message}}"
   },
   "qwenwork_quota": {
     "title": "Квота QwenWork",
@@ -1012,7 +1018,13 @@
     "exceeded": "Квота исчерпана",
     "plan_label": "План",
     "reset_label": "Сброс",
-    "expires_hint": "истекает {{hint}}"
+    "expires_hint": "истекает {{hint}}",
+    "auto_checkin_label": "Автоотметка",
+    "auto_checkin_hint": "При включении раз в день автоматически получает доступные ежедневные награды Qoder для всех учётных данных; при отключении автоматическая отметка не выполняется",
+    "auto_checkin_enabled": "Автоотметка Qoder включена",
+    "auto_checkin_disabled": "Автоотметка Qoder отключена",
+    "auto_checkin_load_failed": "Не удалось получить статус автоотметки: {{message}}",
+    "auto_checkin_update_failed": "Не удалось обновить настройку автоотметки: {{message}}"
   },
   "commandcode_quota": {
     "title": "Квота Command Code",
@@ -2051,6 +2063,42 @@
           "codebuddy_ai_sensitive_words_placeholder": "например custom-sensitive-word",
           "codebuddy_ai_sensitive_words_hint": "Одно слово на строку. Объединяется со встроенными словами по умолчанию и применяется к системным инструкциям и подсказкам CodeBuddy AI; при очистке всех слов блок codebuddy-ai удаляется"
         },
+        "qoder": {
+          "title": "Qoder",
+          "description": "Защита идентичности, обработка очереди, история инструментов и ограничение частоты запросов Qoder",
+          "identity_guard": "Защита идентичности",
+          "identity_guard_desc": "Нейтрализует фразы сторонних агентов в исходящем тексте (включено по умолчанию), избегая очереди 10605 на стороне провайдера",
+          "auto_checkin": "Ежедневная автоматическая отметка",
+          "auto_checkin_desc": "Ежедневно в фоне перебирает все учётные данные Qoder и забирает все доступные награды кампаний",
+          "queue_wait_mode": "Режим ожидания очереди",
+          "queue_wait_mode_hint": "Как обрабатывать сигнал очереди 10605: visible и fast сразу возвращают 503 с Retry-After; wait ждёт в пределах заданных раундов и бюджета, затем повторяет запрос",
+          "queue_wait_mode_visible": "Видимый (по умолчанию)",
+          "queue_wait_mode_fast": "Быстрый",
+          "queue_wait_mode_wait": "Ожидание",
+          "structured_tool_history": "Структурированная история инструментов",
+          "structured_tool_history_hint": "auto включает структурированную историю только для белых списков семейств провайдеров и когда присутствуют все tool_call_id",
+          "structured_tool_history_auto": "Авто",
+          "structured_tool_history_on": "Вкл.",
+          "structured_tool_history_off": "Выкл.",
+          "queue_max_rounds": "Максимум раундов очереди",
+          "queue_max_rounds_hint": "Максимальное число раундов ожидания очереди на запрос (по умолчанию 3)",
+          "queue_max_wait_seconds": "Максимальное ожидание раунда (сек)",
+          "queue_max_wait_seconds_hint": "Верхняя граница одного раунда ожидания очереди (по умолчанию 180)",
+          "queue_budget_seconds": "Бюджет очереди (сек)",
+          "queue_budget_seconds_hint": "Общий бюджет ожидания очереди на запрос (по умолчанию 600)",
+          "queue_jitter_seconds": "Джиттер очереди (сек)",
+          "queue_jitter_seconds_hint": "Добавляет к каждому ожиданию случайный джиттер от 0 до N секунд (по умолчанию 2)",
+          "tool_result_keep_chars": "Символов на результат инструмента",
+          "tool_result_keep_chars_hint": "Бюджет символов на сторону при обрезке старых результатов инструментов; 0 отключает обрезку (по умолчанию 2000)",
+          "tool_result_keep_tail": "Хвост результатов инструментов",
+          "tool_result_keep_tail_hint": "Сколько последних результатов инструментов остаются без изменений (по умолчанию 1)",
+          "max_request_body_mb": "Максимальный размер тела запроса (MB)",
+          "max_request_body_mb_hint": "Ограничение закодированного исходящего тела запроса в MiB; большие запросы получают локальный 413 (по умолчанию 29)",
+          "pacing_max_concurrency": "Максимальная параллельность",
+          "pacing_max_concurrency_hint": "Предел одновременных запросов на учётные данные; 0 отключает ограничение (по умолчанию 0)",
+          "pacing_min_gap_ms": "Минимальный интервал (мс)",
+          "pacing_min_gap_ms_hint": "Минимальный интервал между запусками запросов для учётных данных; 0 отключает ограничение (по умолчанию 0)"
+        },
         "quota": {
           "title": "Резерв по квоте",
           "description": "Стратегия при превышении квоты",
@@ -2189,6 +2237,7 @@
         "validation_blocked": "Исправьте ошибки валидации перед сохранением",
         "port_range": "Введите корректный порт от 1 до 65535",
         "non_negative_integer": "Введите неотрицательное целое число",
+        "non_negative_number": "Введите неотрицательное число",
         "integer": "Введите корректное целое число",
         "payload_invalid_number": "Введите корректное число",
         "payload_invalid_boolean": "Выберите true или false",
@@ -2528,12 +2577,8 @@
     "load_failed": "Ошибка квоты CodeBuddy AI: {{message}}",
     "missing_credential": "В учетных данных отсутствует access token, войдите заново",
     "empty_data": "Нет данных о квоте CodeBuddy AI",
-    "plan_label": "Тариф",
     "plan_unknown": "Неизвестный тариф",
-    "remaining": "Остаток кредитов",
-    "quota_value": "{{remaining}} / {{total}}",
-    "expires_on": "Истекает {{date}}",
     "expires_estimated": "Истекает {{date}} (оценка по циклу)",
-    "no_expiry": "Нет пакетов с датой истечения"
+    "no_expiry": "Нет данных о квоте"
   }
 }

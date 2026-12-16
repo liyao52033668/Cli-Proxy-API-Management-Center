@@ -984,7 +984,13 @@
     "item_campaign": "活动赠送",
     "item_bonus": "奖励积分",
     "item_invitation": "邀请奖励",
-    "item_boost": "加速包"
+    "item_boost": "加速包",
+    "auto_checkin_label": "自动签到",
+    "auto_checkin_hint": "开启后每天自动为全部 LobsterAI 凭证领取每日签到奖励；关闭则不自动签到",
+    "auto_checkin_enabled": "已开启 LobsterAI 自动签到",
+    "auto_checkin_disabled": "已关闭 LobsterAI 自动签到",
+    "auto_checkin_load_failed": "获取自动签到状态失败：{{message}}",
+    "auto_checkin_update_failed": "更新自动签到设置失败：{{message}}"
   },
   "qwenwork_quota": {
     "title": "QwenWork 额度",
@@ -1021,7 +1027,13 @@
     "exceeded": "额度已用尽",
     "plan_label": "套餐",
     "reset_label": "重置",
-    "expires_hint": "到期 {{hint}}"
+    "expires_hint": "到期 {{hint}}",
+    "auto_checkin_label": "自动签到",
+    "auto_checkin_hint": "开启后每天自动遍历全部 Qoder 凭证并领取可领取的每日奖励；关闭则不自动签到",
+    "auto_checkin_enabled": "已开启 Qoder 自动签到",
+    "auto_checkin_disabled": "已关闭 Qoder 自动签到",
+    "auto_checkin_load_failed": "获取自动签到状态失败：{{message}}",
+    "auto_checkin_update_failed": "更新自动签到设置失败：{{message}}"
   },
   "commandcode_quota": {
     "title": "Command Code 额度",
@@ -2062,6 +2074,42 @@
           "codebuddy_ai_sensitive_words_placeholder": "例如 custom-sensitive-word",
           "codebuddy_ai_sensitive_words_hint": "每行一个词，与内置默认词合并后作用于 CodeBuddy AI 的系统指令和提示词；全部清空后会自动移除 codebuddy-ai 配置段"
         },
+        "qoder": {
+          "title": "Qoder",
+          "description": "Qoder 上游请求的身份伪装、排队处理、工具历史与限速配置",
+          "identity_guard": "身份伪装保护",
+          "identity_guard_desc": "中和出站文本中的第三方 Agent 身份句（默认开启），避免触发上游 10605 排队拦截",
+          "auto_checkin": "每日自动签到",
+          "auto_checkin_desc": "每天在后台遍历全部 Qoder 凭证，自动领取所有可领取的 campaign 奖励",
+          "queue_wait_mode": "排队等待模式",
+          "queue_wait_mode_hint": "收到 10605 排队信号时的处理方式：visible 与 fast 立即返回 503 + Retry-After；wait 会在配置的轮次与预算内静默等待后重试",
+          "queue_wait_mode_visible": "可见（默认）",
+          "queue_wait_mode_fast": "快速",
+          "queue_wait_mode_wait": "等待",
+          "structured_tool_history": "结构化工具历史",
+          "structured_tool_history_hint": "auto 仅对白名单 Provider 家族且所有 tool_call_id 都齐全时启用结构化工具历史",
+          "structured_tool_history_auto": "自动",
+          "structured_tool_history_on": "开启",
+          "structured_tool_history_off": "关闭",
+          "queue_max_rounds": "排队最大轮次",
+          "queue_max_rounds_hint": "单次请求内最多等待排队的轮数（默认 3）",
+          "queue_max_wait_seconds": "单轮排队最长等待（秒）",
+          "queue_max_wait_seconds_hint": "单轮排队等待上限（默认 180）",
+          "queue_budget_seconds": "排队总预算（秒）",
+          "queue_budget_seconds_hint": "单次请求排队等待的总时间预算（默认 600）",
+          "queue_jitter_seconds": "排队抖动（秒）",
+          "queue_jitter_seconds_hint": "每次排队等待随机增加 0 到 N 秒抖动（默认 2）",
+          "tool_result_keep_chars": "工具结果保留字符数",
+          "tool_result_keep_chars_hint": "裁剪较早历史工具结果时每侧保留的字符预算；0 表示不裁剪（默认 2000）",
+          "tool_result_keep_tail": "工具结果尾部保留条数",
+          "tool_result_keep_tail_hint": "最新几条工具结果保持完整不裁剪（默认 1）",
+          "max_request_body_mb": "最大请求体（MB）",
+          "max_request_body_mb_hint": "出站编码后的请求体上限（MiB），超出会在本地返回 413（默认 29）",
+          "pacing_max_concurrency": "限速最大并发",
+          "pacing_max_concurrency_hint": "每个凭证的并发在途请求上限；0 表示不限制（默认 0）",
+          "pacing_min_gap_ms": "限速最小间隔（毫秒）",
+          "pacing_min_gap_ms_hint": "每个凭证两次请求发起之间的最小间隔；0 表示不限速（默认 0）"
+        },
         "quota": {
           "title": "配额回退",
           "description": "配额耗尽时的回退策略",
@@ -2200,6 +2248,7 @@
         "validation_blocked": "请先修复表单校验错误再保存",
         "port_range": "请输入 1 到 65535 之间的有效端口",
         "non_negative_integer": "请输入非负整数",
+        "non_negative_number": "请输入非负数",
         "integer": "请输入有效的整数",
         "payload_invalid_number": "请输入有效数字",
         "payload_invalid_boolean": "请选择 true 或 false",
@@ -2539,12 +2588,8 @@
     "load_failed": "CodeBuddy AI 额度查询失败：{{message}}",
     "missing_credential": "凭证缺少 access token，请重新登录",
     "empty_data": "未找到有效的 CodeBuddy AI 额度数据",
-    "plan_label": "套餐",
     "plan_unknown": "未知套餐",
-    "remaining": "剩余额度",
-    "quota_value": "{{remaining}} / {{total}}",
-    "expires_on": "{{date}} 到期",
-    "expires_estimated": "{{date}} 到期（按计量周期推算）",
-    "no_expiry": "暂无到期批次"
+    "expires_estimated": "到期 {{date}}（按计量周期推算）",
+    "no_expiry": "暂无额度数据"
   }
 }

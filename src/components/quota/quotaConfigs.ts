@@ -24,7 +24,7 @@ import type {
   ClaudeProfileResponse,
   ClaudeQuotaState,
   CodebuddyAiQuotaData,
-  CodebuddyAiQuotaExpiryBucket,
+  CodebuddyAiQuotaRow,
   CodebuddyAiQuotaState,
   CodebuddyQuotaData,
   CodebuddyQuotaRow,
@@ -169,6 +169,8 @@ import { useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import React from 'react';
 import type { QuotaRenderHelpers } from './QuotaCard';
+import { QoderAutoCheckinToggle } from './QoderAutoCheckinToggle';
+import { LobsterAIAutoCheckinToggle } from './LobsterAIAutoCheckinToggle';
 
 type QuotaUpdater<T> = T | ((prev: T) => T);
 
@@ -226,6 +228,8 @@ export interface QuotaConfig<TState, TData> {
   fetchQuota: (file: AuthFileItem, t: TFunction) => Promise<TData>;
   resetQuota?: (file: AuthFileItem, t: TFunction) => Promise<TData>;
   canResetQuota?: (quota: TState) => boolean;
+  /** Optional provider-specific control rendered in the section header. */
+  renderHeaderActions?: (t: TFunction) => ReactNode;
   storeSelector: (state: QuotaStore) => Record<string, TState>;
   storeSetter: keyof QuotaStore;
   buildLoadingState: () => TState;
@@ -2018,43 +2022,43 @@ const fetchCodebuddyQuota = async (
   );
 };
 
-const renderCodebuddyItems = (
-  quota: CodebuddyQuotaState,
+type CodebuddyQuotaRenderRow = CodebuddyQuotaRow & { estimated?: boolean };
+
+/**
+ * Shared row layout for CodeBuddy and CodeBuddy AI: the plan/package name sits
+ * on top, then every quota batch shows its limit, remaining percentage and
+ * expiry/reset date above its own progress bar.
+ */
+const renderCodebuddyQuotaRows = (
+  title: string,
+  rows: CodebuddyQuotaRenderRow[],
   t: TFunction,
   helpers: QuotaRenderHelpers
 ): ReactNode => {
   const { styles: styleMap, QuotaProgressBar } = helpers;
   const { createElement: h, Fragment } = React;
-  const rows = quota.rows ?? [];
-  // The card title names the plan itself, so prefer the subscription row and
-  // only fall back to the package being consumed when no subscription exists.
-  const baseUsageRow =
-    rows.find((row) => row.capacityType === 4) ?? rows.find((row) => row.inUsage === true);
   const summary = h(
     'div',
     { key: 'summary', className: styleMap.codexPlan },
-    h(
-      'span',
-      { className: styleMap.codexPlanLabel },
-      baseUsageRow?.packageName ?? t('codebuddy_quota.remaining')
-    )
+    h('span', { className: styleMap.codexPlanLabel }, title)
   );
 
   const rowNodes = rows.map((row) => {
     const remainingPercent = row.limit > 0
       ? Math.max(0, Math.min(100, Math.round((row.remaining / row.limit) * 100)))
       : null;
-    // Subscription rows roll over at CycleEndTime; gift/top-up packages carry their
-    // own expiry (ExpiredTime / DeductionEndTime), which was previously never shown.
+    // Subscription rows expire at CycleEndTime; gift/top-up packages carry their
+    // own expiry (ExpiredTime / DeductionEndTime).
     const isSubscriptionRow = row.capacityType === 4;
     const expiryLabel = formatCodebuddyDate(
       isSubscriptionRow ? row.cycleEnd : row.expiresAt
     );
     const period = expiryLabel === '-'
       ? ''
-      : isSubscriptionRow
-        ? expiryLabel
-        : t('codebuddy_quota.expires_hint', { hint: expiryLabel });
+      : t('codebuddy_quota.expires_hint', { hint: expiryLabel });
+    const periodTitle = !isSubscriptionRow && row.estimated
+      ? t('codebuddy_ai_quota.expires_estimated', { date: expiryLabel })
+      : undefined;
     return h(
       'div',
       { key: row.id, className: styleMap.quotaRow },
@@ -2065,13 +2069,22 @@ const renderCodebuddyItems = (
         h(
           'div',
           { className: styleMap.quotaMeta },
-          h('span', { className: styleMap.quotaPercent }, `${row.limit}`),
+          h('span', { className: styleMap.quotaPercent }, formatCreditAmount(row.limit)),
           h(
             'span',
             { className: styleMap.quotaAmount },
             remainingPercent == null ? '-' : `${remainingPercent}%`
           ),
-          period ? h('span', { className: styleMap.quotaReset }, period) : null
+          period
+            ? h(
+                'span',
+                {
+                  className: styleMap.quotaReset,
+                  ...(periodTitle ? { title: periodTitle } : {}),
+                },
+                period
+              )
+            : null
         )
       ),
       h(QuotaProgressBar, {
@@ -2083,6 +2096,24 @@ const renderCodebuddyItems = (
   });
 
   return h(Fragment, null, summary, ...rowNodes);
+};
+
+const renderCodebuddyItems = (
+  quota: CodebuddyQuotaState,
+  t: TFunction,
+  helpers: QuotaRenderHelpers
+): ReactNode => {
+  const rows = quota.rows ?? [];
+  // The card title names the plan itself, so prefer the subscription row and
+  // only fall back to the package being consumed when no subscription exists.
+  const baseUsageRow =
+    rows.find((row) => row.capacityType === 4) ?? rows.find((row) => row.inUsage === true);
+  return renderCodebuddyQuotaRows(
+    baseUsageRow?.packageName ?? t('codebuddy_quota.remaining'),
+    rows,
+    t,
+    helpers
+  );
 };
 
 export const CODEBUDDY_CONFIG: QuotaConfig<CodebuddyQuotaState, CodebuddyQuotaData> = {
@@ -2356,6 +2387,7 @@ export const QODER_CONFIG: QuotaConfig<QoderQuotaState, QoderQuotaData> = {
   cardIdleMessageKey: 'quota_management.card_idle_hint',
   filterFn: (file) => isQoderFile(file) && !isDisabledAuthFile(file),
   fetchQuota: fetchQoderQuota,
+  renderHeaderActions: () => React.createElement(QoderAutoCheckinToggle),
   storeSelector: (state) => state.qoderQuota,
   storeSetter: 'setQoderQuota',
   buildLoadingState: () => ({ status: 'loading', rows: [] }),
@@ -4062,6 +4094,7 @@ export const LOBSTERAI_CONFIG: QuotaConfig<LobsterAIQuotaState, LobsterAIQuotaSt
   cardIdleMessageKey: 'quota_management.card_idle_hint',
   filterFn: (file) => isLobsterAIFile(file) && !isDisabledAuthFile(file),
   fetchQuota: fetchLobsterAIQuota,
+  renderHeaderActions: () => React.createElement(LobsterAIAutoCheckinToggle),
   storeSelector: (state) => state.lobsteraiQuota,
   storeSetter: 'setLobsterAIQuota',
   buildLoadingState: () => ({
@@ -4269,6 +4302,7 @@ type CodebuddyAiRequestResult = {
 
 type CodebuddyAiSummaryPackage = {
   packageCode: string;
+  cycleTotal: number;
   cycleRemain: number;
 };
 
@@ -4466,6 +4500,9 @@ const readCodebuddyAiEnvelope = (
   };
 };
 
+const isCodebuddyAiSubscriptionAccount = (account: Record<string, unknown>): boolean =>
+  Number(account.CapacityType) === 4;
+
 const resolveCodebuddyAiExpiry = (
   account: Record<string, unknown>
 ): { ms: number; estimated: boolean } | null => {
@@ -4478,6 +4515,14 @@ const resolveCodebuddyAiExpiry = (
   return null;
 };
 
+/**
+ * Subscription accounts carry the plan's long-lived deduction deadline in
+ * DeductionEndTime (years away), while the current cycle's quota actually
+ * expires at CycleEndTime — that instant is what the card shows as "到期".
+ */
+const resolveCodebuddyAiCycleEndMs = (account: Record<string, unknown>): number | null =>
+  parseCodebuddyInstantMs(account.CycleEndTime);
+
 const resolveCodebuddyAiDetailRemain = (account: Record<string, unknown>): number => {
   const preciseCycle = toCodebuddyNumber(account.CycleCapacityRemainPrecise);
   const plainCycle = toCodebuddyNumber(account.CycleCapacityRemain);
@@ -4489,85 +4534,182 @@ const resolveCodebuddyAiDetailRemain = (account: Record<string, unknown>): numbe
   return toCodebuddyNumber(account.CapacityRemain);
 };
 
-const addCodebuddyAiExpiryBucket = (
-  buckets: Map<string, CodebuddyAiQuotaExpiryBucket>,
-  endMs: number,
-  remaining: number,
-  estimated: boolean
-): void => {
-  const date = formatCodebuddyAiCstDate(endMs);
-  const expiresAt = new Date(endMs).toISOString();
-  const existing = buckets.get(date);
-  if (!existing) {
-    buckets.set(date, {
-      date,
-      expiresAt,
-      remaining,
-      ...(estimated ? { estimated: true } : {}),
-    });
-    return;
+const resolveCodebuddyAiDetailSize = (account: Record<string, unknown>): number => {
+  const preciseCycle = toCodebuddyNumber(account.CycleCapacitySizePrecise);
+  const plainCycle = toCodebuddyNumber(account.CycleCapacitySize);
+  if (preciseCycle > 0 || plainCycle > 0) {
+    return preciseCycle > 0 ? preciseCycle : plainCycle;
   }
-  if (endMs < new Date(existing.expiresAt).getTime()) {
-    existing.expiresAt = expiresAt;
-  }
-  existing.remaining += remaining;
-  if (estimated) existing.estimated = true;
+  const precise = toCodebuddyNumber(account.CapacitySizePrecise);
+  if (precise > 0) return precise;
+  return toCodebuddyNumber(account.CapacitySize);
 };
 
-const sortCodebuddyAiBuckets = (
-  buckets: Map<string, CodebuddyAiQuotaExpiryBucket>
-): CodebuddyAiQuotaExpiryBucket[] =>
-  Array.from(buckets.values()).sort((left, right) =>
-    left.date < right.date ? -1 : left.date > right.date ? 1 : 0
-  );
+type CodebuddyAiDetailBatch = {
+  detail: Record<string, unknown>;
+  packageCode: string;
+  packageName?: string;
+  isSubscription: boolean;
+  remain: number;
+  limit: number;
+  endMs: number | null;
+  estimated: boolean;
+};
 
-const buildCodebuddyAiExpiryBuckets = (
+const collectCodebuddyAiDetailBatches = (
   details: Record<string, unknown>[],
-  remainByCode: Map<string, number>,
   nowMs: number
-): CodebuddyAiQuotaExpiryBucket[] => {
-  type MergedBatch = {
-    packageCode: string;
-    remain: number;
-    endMs: number;
-    estimated: boolean;
-  };
-  const merged = new Map<string, MergedBatch>();
-
+): CodebuddyAiDetailBatch[] => {
+  // The paid and free endpoints can return the same batch twice; keep the
+  // larger balance, just like the legacy expiry-bucket aggregation.
+  const merged = new Map<string, CodebuddyAiDetailBatch>();
   for (const detail of details) {
     if (!isCodebuddyAiCreditUnit(detail.CapacityUnit)) continue;
-    const expiry = resolveCodebuddyAiExpiry(detail);
-    if (!expiry || expiry.ms <= nowMs) continue;
+    const isSubscription = isCodebuddyAiSubscriptionAccount(detail);
+    let endMs: number | null;
+    let estimated = false;
+    if (isSubscription) {
+      endMs = resolveCodebuddyAiCycleEndMs(detail);
+    } else {
+      const expiry = resolveCodebuddyAiExpiry(detail);
+      if (!expiry || expiry.ms <= nowMs) continue;
+      endMs = expiry.ms;
+      estimated = expiry.estimated;
+    }
     const packageCode = normalizeStringValue(detail.PackageCode) ?? '';
-    const mergeKey = `${packageCode}|${Math.floor(expiry.ms / 1000)}`;
+    const packageName = normalizeStringValue(detail.PackageName) ?? undefined;
+    const mergeKey = `${packageCode}|${isSubscription ? 'sub' : 'pkg'}|${
+      endMs === null ? 'none' : Math.floor(endMs / 1000)
+    }`;
     const remain = resolveCodebuddyAiDetailRemain(detail);
+    const limit = resolveCodebuddyAiDetailSize(detail);
     const current = merged.get(mergeKey);
     if (!current || remain > current.remain) {
       merged.set(mergeKey, {
+        detail,
         packageCode,
+        packageName,
+        isSubscription,
         remain,
-        endMs: expiry.ms,
-        estimated: expiry.estimated,
+        limit,
+        endMs,
+        estimated,
       });
     }
   }
+  return Array.from(merged.values());
+};
 
-  const futurePerCode = new Map<string, number>();
-  for (const batch of merged.values()) {
-    futurePerCode.set(batch.packageCode, (futurePerCode.get(batch.packageCode) ?? 0) + 1);
+const sortCodebuddyAiRows = (rows: CodebuddyAiQuotaRow[]): CodebuddyAiQuotaRow[] =>
+  rows.sort((left, right) => {
+    const rank = (row: CodebuddyAiQuotaRow): number => {
+      if (row.capacityType === 4) return 0;
+      return row.expiresAt ? 1 : 2;
+    };
+    const rankDiff = rank(left) - rank(right);
+    if (rankDiff !== 0) return rankDiff;
+    const leftTime = left.expiresAt ? Date.parse(left.expiresAt) : Number.POSITIVE_INFINITY;
+    const rightTime = right.expiresAt ? Date.parse(right.expiresAt) : Number.POSITIVE_INFINITY;
+    return leftTime - rightTime;
+  });
+
+const buildCodebuddyAiRows = (
+  details: Record<string, unknown>[],
+  summary: CodebuddyAiSummary,
+  nowMs: number,
+  t: TFunction
+): CodebuddyAiQuotaRow[] => {
+  const summaryByCode = new Map(summary.packages.map((pkg) => [pkg.packageCode, pkg] as const));
+  const batches = collectCodebuddyAiDetailBatches(details, nowMs);
+  const batchesPerCode = new Map<string, number>();
+  for (const batch of batches) {
+    if (!batch.packageCode) continue;
+    batchesPerCode.set(batch.packageCode, (batchesPerCode.get(batch.packageCode) ?? 0) + 1);
   }
 
-  const buckets = new Map<string, CodebuddyAiQuotaExpiryBucket>();
-  for (const batch of merged.values()) {
+  const rows: CodebuddyAiQuotaRow[] = [];
+  const coveredCodes = new Set<string>();
+  let rowIndex = 0;
+
+  for (const batch of batches) {
+    const summaryPkg = batch.packageCode ? summaryByCode.get(batch.packageCode) : undefined;
     let remain = batch.remain;
-    if (remain <= 0 && (futurePerCode.get(batch.packageCode) ?? 0) === 1) {
-      remain = remainByCode.get(batch.packageCode) ?? 0;
+    if (
+      remain <= 0 &&
+      batch.packageCode &&
+      (batchesPerCode.get(batch.packageCode) ?? 0) === 1 &&
+      summaryPkg
+    ) {
+      remain = summaryPkg.cycleRemain;
     }
-    if (remain <= 0) continue;
-    addCodebuddyAiExpiryBucket(buckets, batch.endMs, remain, batch.estimated);
+    if (remain <= 0 && !batch.isSubscription) continue;
+
+    let limit = batch.limit;
+    if (limit <= 0 && summaryPkg) limit = summaryPkg.cycleTotal;
+    if (limit < remain) limit = remain;
+
+    const capacityTypeValue = Number(batch.detail.CapacityType);
+    rows.push({
+      id: `codebuddy-ai-detail-${rowIndex}`,
+      label: resolveCodebuddyPackageLabel(
+        batch.packageCode,
+        batch.packageName,
+        t,
+        batch.isSubscription
+      ),
+      used: Math.max(0, limit - remain),
+      limit,
+      remaining: remain,
+      unit: typeof batch.detail.CapacityUnit === 'string' ? batch.detail.CapacityUnit : undefined,
+      packageCode: batch.packageCode || undefined,
+      packageName: batch.packageName,
+      capacityType: Number.isFinite(capacityTypeValue) ? capacityTypeValue : undefined,
+      inUsage: typeof batch.detail.InUsage === 'boolean' ? batch.detail.InUsage : undefined,
+      cycleStart:
+        typeof batch.detail.CycleStartTime === 'string' ? batch.detail.CycleStartTime : undefined,
+      cycleEnd:
+        batch.isSubscription && batch.endMs !== null
+          ? new Date(batch.endMs).toISOString()
+          : undefined,
+      expiresAt:
+        !batch.isSubscription && batch.endMs !== null
+          ? new Date(batch.endMs).toISOString()
+          : undefined,
+      ...(batch.estimated ? { estimated: true } : {}),
+    });
+    if (batch.packageCode) coveredCodes.add(batch.packageCode);
+    rowIndex += 1;
   }
 
-  return sortCodebuddyAiBuckets(buckets);
+  // Summary-only packages (for example when the paid/free detail endpoints
+  // failed or the subscription package is not listed there) still need a row.
+  for (const pkg of summary.packages) {
+    if (!pkg.packageCode || coveredCodes.has(pkg.packageCode)) continue;
+    if (pkg.cycleRemain <= 0) continue;
+    const limit = Math.max(pkg.cycleTotal, pkg.cycleRemain);
+    rows.push({
+      id: `codebuddy-ai-summary-${rowIndex}`,
+      label: resolveCodebuddyPackageLabel(pkg.packageCode, undefined, t, false),
+      used: Math.max(0, limit - pkg.cycleRemain),
+      limit,
+      remaining: pkg.cycleRemain,
+      packageCode: pkg.packageCode,
+    });
+    rowIndex += 1;
+  }
+
+  if (rows.length === 0 && (summary.totalLimit > 0 || summary.totalRemaining > 0)) {
+    const limit = Math.max(summary.totalLimit, summary.totalRemaining);
+    rows.push({
+      id: 'codebuddy-ai-total',
+      label: t('codebuddy_quota.remaining'),
+      used: Math.max(0, limit - summary.totalRemaining),
+      limit,
+      remaining: summary.totalRemaining,
+    });
+  }
+
+  return sortCodebuddyAiRows(rows);
 };
 
 const fetchCodebuddyAiSummary = async (
@@ -4593,7 +4735,7 @@ const fetchCodebuddyAiSummary = async (
   }
 
   const rawPackages = Array.isArray(data.Packages) ? data.Packages : [];
-  const remainByCode = new Map<string, number>();
+  const packageTotals = new Map<string, { cycleTotal: number; cycleRemain: number }>();
   let totalRemaining = 0;
   let totalLimit = 0;
 
@@ -4607,16 +4749,22 @@ const fetchCodebuddyAiSummary = async (
     totalLimit += total;
     const packageCode = normalizeStringValue(raw.PackageCode) ?? '';
     if (!packageCode) continue;
-    remainByCode.set(packageCode, remain);
+    const current = packageTotals.get(packageCode);
+    if (current) {
+      current.cycleTotal += total;
+      current.cycleRemain += remain;
+    } else {
+      packageTotals.set(packageCode, { cycleTotal: total, cycleRemain: remain });
+    }
   }
 
   return {
     planName: normalizeStringValue(data.SubscriptionPackageName) ?? undefined,
     totalRemaining,
     totalLimit,
-    packages: Array.from(remainByCode.entries()).map(([packageCode, cycleRemain]) => ({
+    packages: Array.from(packageTotals.entries()).map(([packageCode, totals]) => ({
       packageCode,
-      cycleRemain,
+      ...totals,
     })),
   };
 };
@@ -4679,16 +4827,21 @@ const buildCodebuddyAiLegacyQuota = (
   const response = data && isCodebuddyAiRecord(data.Response) ? data.Response : null;
   const responseData = response && isCodebuddyAiRecord(response.Data) ? response.Data : null;
   const rawAccounts =
-    responseData && Array.isArray(responseData.Accounts) ? responseData.Accounts : [];
+    responseData && Array.isArray(responseData.Accounts)
+      ? responseData.Accounts
+      : data && Array.isArray(data.Accounts)
+        ? data.Accounts
+        : [];
 
   let totalRemaining = 0;
   let totalLimit = 0;
-  const buckets = new Map<string, CodebuddyAiQuotaExpiryBucket>();
+  const rows: CodebuddyAiQuotaRow[] = [];
 
   for (const raw of rawAccounts) {
     if (!isCodebuddyAiRecord(raw)) continue;
     if (!isCodebuddyAiCreditUnit(raw.CapacityUnit)) continue;
 
+    const isSubscription = isCodebuddyAiSubscriptionAccount(raw);
     const cycleSize = toCodebuddyNumber(raw.CycleCapacitySize);
     let remain: number;
     let size: number;
@@ -4710,16 +4863,41 @@ const buildCodebuddyAiLegacyQuota = (
     totalRemaining += remain;
     totalLimit += size;
 
-    if (remain <= 0) continue;
-    const expiry = resolveCodebuddyAiExpiry(raw);
-    if (!expiry || expiry.ms <= nowMs) continue;
-    addCodebuddyAiExpiryBucket(buckets, expiry.ms, remain, expiry.estimated);
+    const expiry = isSubscription ? null : resolveCodebuddyAiExpiry(raw);
+    const inUsage = typeof raw.InUsage === 'boolean' ? raw.InUsage : undefined;
+    // Keep the same filter as the CodeBuddy card: subscription rows always
+    // stay, one-off packages only when they still have balance or are active.
+    if (!isSubscription) {
+      if (expiry && expiry.ms <= nowMs) continue;
+      if (remain <= 0 && inUsage !== true) continue;
+    }
+
+    const packageCode = normalizeStringValue(raw.PackageCode) ?? '';
+    const packageName = normalizeStringValue(raw.PackageName) ?? undefined;
+    const cycleEndMs = isSubscription ? resolveCodebuddyAiCycleEndMs(raw) : null;
+    const capacityTypeValue = Number(raw.CapacityType);
+    rows.push({
+      id: `codebuddy-ai-legacy-${rows.length}`,
+      label: resolveCodebuddyPackageLabel(packageCode, packageName, t, isSubscription),
+      used: Math.max(0, size - remain),
+      limit: size,
+      remaining: remain,
+      unit: typeof raw.CapacityUnit === 'string' ? raw.CapacityUnit : undefined,
+      packageCode: packageCode || undefined,
+      packageName,
+      capacityType: Number.isFinite(capacityTypeValue) ? capacityTypeValue : undefined,
+      inUsage,
+      cycleStart: typeof raw.CycleStartTime === 'string' ? raw.CycleStartTime : undefined,
+      cycleEnd: cycleEndMs === null ? undefined : new Date(cycleEndMs).toISOString(),
+      expiresAt: expiry ? new Date(expiry.ms).toISOString() : undefined,
+      ...(expiry?.estimated ? { estimated: true } : {}),
+    });
   }
 
   return {
     totalRemaining,
     totalLimit,
-    expiryBuckets: sortCodebuddyAiBuckets(buckets),
+    rows: sortCodebuddyAiRows(rows),
   };
 };
 
@@ -4787,14 +4965,11 @@ const fetchCodebuddyAiQuotaSnapshot = async (
     packageCodes,
     nowMs
   );
-  const remainByCode = new Map(
-    summary.packages.map((pkg) => [pkg.packageCode, pkg.cycleRemain] as const)
-  );
   return {
     planName: summary.planName,
     totalRemaining: summary.totalRemaining,
     totalLimit: summary.totalLimit,
-    expiryBuckets: buildCodebuddyAiExpiryBuckets(details, remainByCode, nowMs),
+    rows: buildCodebuddyAiRows(details, summary, nowMs, t),
   };
 };
 
@@ -4839,100 +5014,23 @@ const renderCodebuddyAiItems = (
   t: TFunction,
   helpers: QuotaRenderHelpers
 ): ReactNode => {
-  const { styles: styleMap, QuotaProgressBar } = helpers;
-  const { createElement: h, Fragment } = React;
-  const totalRemaining = quota.totalRemaining ?? 0;
-  const totalLimit = quota.totalLimit ?? 0;
-  const remainingPercent =
-    totalLimit > 0
-      ? Math.max(0, Math.min(100, Math.round((totalRemaining / totalLimit) * 100)))
-      : null;
-
-  const nodes: ReactNode[] = [
-    h(
+  const rows = quota.rows ?? [];
+  // Match the CodeBuddy card: the header names the subscription package and
+  // every row carries its own limit, remaining percentage and expiry.
+  const baseUsageRow =
+    rows.find((row) => row.capacityType === 4) ?? rows.find((row) => row.inUsage === true);
+  const title =
+    quota.planName ?? baseUsageRow?.packageName ?? t('codebuddy_ai_quota.plan_unknown');
+  if (rows.length === 0) {
+    const { styles: styleMap } = helpers;
+    const { createElement: h } = React;
+    return h(
       'div',
-      { key: 'plan', className: styleMap.codexPlan },
-      h('span', { className: styleMap.codexPlanLabel }, t('codebuddy_ai_quota.plan_label')),
-      h(
-        'span',
-        { className: styleMap.codexPlanValue },
-        quota.planName ?? t('codebuddy_ai_quota.plan_unknown')
-      )
-    ),
-    h(
-      'div',
-      { key: 'remaining', className: styleMap.quotaRow },
-      h(
-        'div',
-        { className: styleMap.quotaRowHeader },
-        h('span', { className: styleMap.quotaModel }, t('codebuddy_ai_quota.remaining')),
-        h(
-          'div',
-          { className: styleMap.quotaMeta },
-          h(
-            'span',
-            { className: styleMap.quotaAmount },
-            t('codebuddy_ai_quota.quota_value', {
-              remaining: formatCreditAmount(totalRemaining),
-              total: formatCreditAmount(totalLimit),
-            })
-          ),
-          remainingPercent === null
-            ? null
-            : h('span', { className: styleMap.quotaPercent }, `${remainingPercent}%`)
-        )
-      ),
-      remainingPercent === null
-        ? null
-        : h(QuotaProgressBar, {
-            percent: remainingPercent,
-            highThreshold: QUOTA_PROGRESS_HIGH_THRESHOLD,
-            mediumThreshold: QUOTA_PROGRESS_MEDIUM_THRESHOLD,
-          })
-    ),
-  ];
-
-  const buckets = quota.expiryBuckets ?? [];
-  if (buckets.length === 0) {
-    nodes.push(
-      h(
-        'div',
-        { key: 'expiry-empty', className: styleMap.quotaMessage },
-        t('codebuddy_ai_quota.no_expiry')
-      )
+      { className: styleMap.quotaMessage },
+      t('codebuddy_ai_quota.no_expiry')
     );
-  } else {
-    for (const bucket of buckets) {
-      const dateLabel = formatQuotaExpiryDate(bucket.expiresAt, {
-        timeZone: CODEBUDDY_TIME_ZONE,
-      });
-      const label = bucket.estimated
-        ? t('codebuddy_ai_quota.expires_estimated', { date: dateLabel })
-        : t('codebuddy_ai_quota.expires_on', { date: dateLabel });
-      nodes.push(
-        h(
-          'div',
-          { key: `expiry-${bucket.date}`, className: styleMap.quotaRow },
-          h(
-            'div',
-            { className: styleMap.quotaRowHeader },
-            h('span', { className: styleMap.quotaModel }, label),
-            h(
-              'div',
-              { className: styleMap.quotaMeta },
-              h(
-                'span',
-                { className: styleMap.quotaAmount },
-                formatCreditAmount(bucket.remaining)
-              )
-            )
-          )
-        )
-      );
-    }
   }
-
-  return h(Fragment, null, ...nodes);
+  return renderCodebuddyQuotaRows(title, rows, t, helpers);
 };
 
 export const CODEBUDDY_AI_CONFIG: QuotaConfig<CodebuddyAiQuotaState, CodebuddyAiQuotaData> = {
@@ -4943,11 +5041,11 @@ export const CODEBUDDY_AI_CONFIG: QuotaConfig<CodebuddyAiQuotaState, CodebuddyAi
   fetchQuota: fetchCodebuddyAiQuota,
   storeSelector: (state) => state.codebuddyAiQuota,
   storeSetter: 'setCodebuddyAiQuota',
-  buildLoadingState: () => ({ status: 'loading', expiryBuckets: [] }),
+  buildLoadingState: () => ({ status: 'loading', rows: [] }),
   buildSuccessState: (data) => ({ status: 'success', ...data }),
   buildErrorState: (message, status) => ({
     status: 'error',
-    expiryBuckets: [],
+    rows: [],
     error: message,
     errorStatus: status,
   }),

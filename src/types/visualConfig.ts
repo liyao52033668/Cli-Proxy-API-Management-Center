@@ -16,13 +16,26 @@ export type VisualConfigFieldPath =
   | 'authAutoRefreshWorkers'
   | 'antigravityConnectionPoolMaxIdleConnsPerHost'
   | 'antigravityRateLimitRpm'
+  | 'qoderQueueMaxRounds'
+  | 'qoderQueueMaxWaitSeconds'
+  | 'qoderQueueBudgetSeconds'
+  | 'qoderQueueJitterSeconds'
+  | 'qoderToolResultKeepChars'
+  | 'qoderToolResultKeepTail'
+  | 'qoderMaxRequestBodyMb'
+  | 'qoderPacingMaxConcurrency'
+  | 'qoderPacingMinGapMs'
   | 'streaming.keepaliveSeconds'
   | 'streaming.bootstrapRetries'
   | 'streaming.nonstreamKeepaliveInterval';
 
 export type DisableImageGenerationValue = 'false' | 'true' | 'chat';
 
-export type VisualConfigValidationErrorCode = 'port_range' | 'non_negative_integer' | 'integer';
+export type VisualConfigValidationErrorCode =
+  | 'port_range'
+  | 'non_negative_integer'
+  | 'integer'
+  | 'non_negative_number';
 
 export type VisualConfigValidationErrors = Partial<
   Record<VisualConfigFieldPath, VisualConfigValidationErrorCode>
@@ -159,6 +172,19 @@ export type VisualConfigValues = {
   antigravityConnectionPoolMaxIdleConnsPerHost: string;
   antigravityRateLimitRpm: string;
   antigravityFingerprintProfile: string;
+  qoderIdentityGuard: boolean;
+  qoderAutoCheckin: boolean;
+  qoderQueueMaxRounds: string;
+  qoderQueueMaxWaitSeconds: string;
+  qoderQueueBudgetSeconds: string;
+  qoderQueueJitterSeconds: string;
+  qoderQueueWaitMode: string;
+  qoderToolResultKeepChars: string;
+  qoderToolResultKeepTail: string;
+  qoderStructuredToolHistory: string;
+  qoderMaxRequestBodyMb: string;
+  qoderPacingMaxConcurrency: string;
+  qoderPacingMinGapMs: string;
   devinSensitiveWords: string[];
   devinSensitiveWordsReplace: SensitiveWordReplacementEntry[];
   antigravitySensitiveWords: string[];
@@ -232,6 +258,19 @@ export const DEFAULT_VISUAL_VALUES: VisualConfigValues = {
   antigravityConnectionPoolMaxIdleConnsPerHost: '',
   antigravityRateLimitRpm: '',
   antigravityFingerprintProfile: '',
+  qoderIdentityGuard: true,
+  qoderAutoCheckin: false,
+  qoderQueueMaxRounds: '3',
+  qoderQueueMaxWaitSeconds: '180',
+  qoderQueueBudgetSeconds: '600',
+  qoderQueueJitterSeconds: '2',
+  qoderQueueWaitMode: 'visible',
+  qoderToolResultKeepChars: '2000',
+  qoderToolResultKeepTail: '1',
+  qoderStructuredToolHistory: 'auto',
+  qoderMaxRequestBodyMb: '29',
+  qoderPacingMaxConcurrency: '0',
+  qoderPacingMinGapMs: '0',
   devinSensitiveWords: [],
   devinSensitiveWordsReplace: [],
   antigravitySensitiveWords: [],

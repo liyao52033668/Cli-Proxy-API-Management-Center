@@ -984,7 +984,13 @@
     "item_campaign": "Campaign bonus",
     "item_bonus": "Bonus",
     "item_invitation": "Invitation reward",
-    "item_boost": "Boost pack"
+    "item_boost": "Boost pack",
+    "auto_checkin_label": "Auto Check-in",
+    "auto_checkin_hint": "When enabled, claims the daily LobsterAI check-in reward for every LobsterAI credential once per day; when disabled, no automatic check-in runs",
+    "auto_checkin_enabled": "LobsterAI auto check-in enabled",
+    "auto_checkin_disabled": "LobsterAI auto check-in disabled",
+    "auto_checkin_load_failed": "Failed to load auto check-in status: {{message}}",
+    "auto_checkin_update_failed": "Failed to update auto check-in setting: {{message}}"
   },
   "qwenwork_quota": {
     "title": "QwenWork Quota",
@@ -1021,7 +1027,13 @@
     "exceeded": "Quota exceeded",
     "plan_label": "Plan",
     "reset_label": "Reset",
-    "expires_hint": "expires {{hint}}"
+    "expires_hint": "expires {{hint}}",
+    "auto_checkin_label": "Auto Check-in",
+    "auto_checkin_hint": "When enabled, claims claimable Qoder daily rewards for every Qoder credential once per day; when disabled, no automatic check-in runs",
+    "auto_checkin_enabled": "Qoder auto check-in enabled",
+    "auto_checkin_disabled": "Qoder auto check-in disabled",
+    "auto_checkin_load_failed": "Failed to load auto check-in status: {{message}}",
+    "auto_checkin_update_failed": "Failed to update auto check-in setting: {{message}}"
   },
   "commandcode_quota": {
     "title": "Command Code Quota",
@@ -2058,6 +2070,42 @@
           "codebuddy_ai_sensitive_words_placeholder": "e.g. custom-sensitive-word",
           "codebuddy_ai_sensitive_words_hint": "One word per entry. Merged with built-in defaults and applied to CodeBuddy AI system instructions and prompts; clearing every entry removes the codebuddy-ai block"
         },
+        "qoder": {
+          "title": "Qoder",
+          "description": "Identity guard, queue handling, tool history and pacing for Qoder upstream requests",
+          "identity_guard": "Identity guard",
+          "identity_guard_desc": "Neutralize third-party agent identity sentences in outbound text (default on), avoiding the upstream 10605 queue gate",
+          "auto_checkin": "Daily auto check-in",
+          "auto_checkin_desc": "Run a daily background sweep over all Qoder credentials and claim every claimable campaign reward",
+          "queue_wait_mode": "Queue wait mode",
+          "queue_wait_mode_hint": "How a 10605 queue signal is handled: visible and fast return 503 with Retry-After immediately; wait blocks within the configured rounds and budget before retrying",
+          "queue_wait_mode_visible": "Visible (default)",
+          "queue_wait_mode_fast": "Fast",
+          "queue_wait_mode_wait": "Wait",
+          "structured_tool_history": "Structured tool history",
+          "structured_tool_history_hint": "Auto enables structured tool history only for whitelisted provider families and when every tool_call_id is present",
+          "structured_tool_history_auto": "Auto",
+          "structured_tool_history_on": "On",
+          "structured_tool_history_off": "Off",
+          "queue_max_rounds": "Queue max rounds",
+          "queue_max_rounds_hint": "Maximum queue wait rounds per request (default 3)",
+          "queue_max_wait_seconds": "Queue max wait (seconds)",
+          "queue_max_wait_seconds_hint": "Upper bound for one queue wait round (default 180)",
+          "queue_budget_seconds": "Queue budget (seconds)",
+          "queue_budget_seconds_hint": "Total queue wait budget per request (default 600)",
+          "queue_jitter_seconds": "Queue jitter (seconds)",
+          "queue_jitter_seconds_hint": "Adds 0 to N seconds of random jitter to each queue wait (default 2)",
+          "tool_result_keep_chars": "Tool result keep chars",
+          "tool_result_keep_chars_hint": "Per-side character budget kept when trimming older historical tool results; 0 disables trimming (default 2000)",
+          "tool_result_keep_tail": "Tool result keep tail",
+          "tool_result_keep_tail_hint": "Number of latest tool results kept intact (default 1)",
+          "max_request_body_mb": "Max request body (MB)",
+          "max_request_body_mb_hint": "Outbound encoded request body cap in MiB; larger requests get a local 413 (default 29)",
+          "pacing_max_concurrency": "Pacing max concurrency",
+          "pacing_max_concurrency_hint": "Concurrent in-flight requests per credential; 0 disables the gate (default 0)",
+          "pacing_min_gap_ms": "Pacing min gap (ms)",
+          "pacing_min_gap_ms_hint": "Minimum gap between request starts per credential; 0 disables pacing (default 0)"
+        },
         "quota": {
           "title": "Quota Fallback",
           "description": "Fallback strategy when quota is exceeded",
@@ -2196,6 +2244,7 @@
         "validation_blocked": "Fix validation errors before saving",
         "port_range": "Enter a valid port between 1 and 65535",
         "non_negative_integer": "Enter a non-negative whole number",
+        "non_negative_number": "Enter a non-negative number",
         "integer": "Enter a valid integer",
         "payload_invalid_number": "Enter a valid number",
         "payload_invalid_boolean": "Choose true or false",
@@ -2535,12 +2584,8 @@
     "load_failed": "CodeBuddy AI quota failed: {{message}}",
     "missing_credential": "Credential is missing an access token, please sign in again",
     "empty_data": "No valid CodeBuddy AI quota data",
-    "plan_label": "Plan",
     "plan_unknown": "Unknown plan",
-    "remaining": "Remaining credits",
-    "quota_value": "{{remaining}} / {{total}}",
-    "expires_on": "Expires {{date}}",
     "expires_estimated": "Expires {{date}} (estimated from cycle)",
-    "no_expiry": "No expiry batches"
+    "no_expiry": "No quota data"
   }
 }

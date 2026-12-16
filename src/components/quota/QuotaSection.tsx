@@ -247,6 +247,7 @@ export function QuotaSection<TState extends QuotaStatusState, TData>({
       title={titleNode}
       extra={
         <div className={styles.headerActions}>
+          {config.renderHeaderActions?.(t)}
           <div className={styles.viewModeToggle}>
             <Button
               variant="secondary"

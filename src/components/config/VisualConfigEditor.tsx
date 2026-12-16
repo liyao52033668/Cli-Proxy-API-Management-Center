@@ -53,6 +53,7 @@ type VisualSectionId =
   | 'auth'
   | 'system'
   | 'network'
+  | 'qoder'
   | 'quota'
   | 'streaming'
   | 'payload';
@@ -255,6 +256,36 @@ export function VisualConfigEditor({
     t,
     validationErrors?.antigravityRateLimitRpm
   );
+  const qoderQueueMaxRoundsError = getValidationMessage(t, validationErrors?.qoderQueueMaxRounds);
+  const qoderQueueMaxWaitSecondsError = getValidationMessage(
+    t,
+    validationErrors?.qoderQueueMaxWaitSeconds
+  );
+  const qoderQueueBudgetSecondsError = getValidationMessage(
+    t,
+    validationErrors?.qoderQueueBudgetSeconds
+  );
+  const qoderQueueJitterSecondsError = getValidationMessage(
+    t,
+    validationErrors?.qoderQueueJitterSeconds
+  );
+  const qoderToolResultKeepCharsError = getValidationMessage(
+    t,
+    validationErrors?.qoderToolResultKeepChars
+  );
+  const qoderToolResultKeepTailError = getValidationMessage(
+    t,
+    validationErrors?.qoderToolResultKeepTail
+  );
+  const qoderMaxRequestBodyMbError = getValidationMessage(
+    t,
+    validationErrors?.qoderMaxRequestBodyMb
+  );
+  const qoderPacingMaxConcurrencyError = getValidationMessage(
+    t,
+    validationErrors?.qoderPacingMaxConcurrency
+  );
+  const qoderPacingMinGapMsError = getValidationMessage(t, validationErrors?.qoderPacingMinGapMs);
   const keepaliveError = getValidationMessage(t, validationErrors?.['streaming.keepaliveSeconds']);
   const bootstrapRetriesError = getValidationMessage(
     t,
@@ -353,6 +384,23 @@ export function VisualConfigEditor({
           'transientErrorCooldownSeconds',
           'antigravityConnectionPoolMaxIdleConnsPerHost',
           'antigravityRateLimitRpm',
+        ]),
+      },
+      {
+        id: 'qoder',
+        title: t('config_management.visual.sections.qoder.title'),
+        description: t('config_management.visual.sections.qoder.description'),
+        icon: IconSatellite,
+        errorCount: countErrors([
+          'qoderQueueMaxRounds',
+          'qoderQueueMaxWaitSeconds',
+          'qoderQueueBudgetSeconds',
+          'qoderQueueJitterSeconds',
+          'qoderToolResultKeepChars',
+          'qoderToolResultKeepTail',
+          'qoderMaxRequestBodyMb',
+          'qoderPacingMaxConcurrency',
+          'qoderPacingMinGapMs',
         ]),
       },
       {
@@ -1306,11 +1354,194 @@ export function VisualConfigEditor({
           </ConfigSection>
 
           <ConfigSection
+            id="qoder"
+            ref={(node) => {
+              sectionRefs.current.qoder = node;
+            }}
+            indexLabel="07"
+            icon={<IconSatellite size={16} />}
+            title={t('config_management.visual.sections.qoder.title')}
+            description={t('config_management.visual.sections.qoder.description')}
+          >
+            <SectionStack>
+              <SectionGrid>
+                <ToggleRow
+                  title={t('config_management.visual.sections.qoder.identity_guard')}
+                  description={t('config_management.visual.sections.qoder.identity_guard_desc')}
+                  checked={values.qoderIdentityGuard}
+                  disabled={disabled}
+                  onChange={(qoderIdentityGuard) => onChange({ qoderIdentityGuard })}
+                />
+                <ToggleRow
+                  title={t('config_management.visual.sections.qoder.auto_checkin')}
+                  description={t('config_management.visual.sections.qoder.auto_checkin_desc')}
+                  checked={values.qoderAutoCheckin}
+                  disabled={disabled}
+                  onChange={(qoderAutoCheckin) => onChange({ qoderAutoCheckin })}
+                />
+                <FieldShell
+                  label={t('config_management.visual.sections.qoder.queue_wait_mode')}
+                  hint={t('config_management.visual.sections.qoder.queue_wait_mode_hint')}
+                >
+                  <Select
+                    value={values.qoderQueueWaitMode}
+                    options={[
+                      {
+                        value: 'visible',
+                        label: t('config_management.visual.sections.qoder.queue_wait_mode_visible'),
+                      },
+                      {
+                        value: 'fast',
+                        label: t('config_management.visual.sections.qoder.queue_wait_mode_fast'),
+                      },
+                      {
+                        value: 'wait',
+                        label: t('config_management.visual.sections.qoder.queue_wait_mode_wait'),
+                      },
+                    ]}
+                    disabled={disabled}
+                    ariaLabel={t('config_management.visual.sections.qoder.queue_wait_mode')}
+                    onChange={(qoderQueueWaitMode) => onChange({ qoderQueueWaitMode })}
+                  />
+                </FieldShell>
+                <FieldShell
+                  label={t('config_management.visual.sections.qoder.structured_tool_history')}
+                  hint={t('config_management.visual.sections.qoder.structured_tool_history_hint')}
+                >
+                  <Select
+                    value={values.qoderStructuredToolHistory}
+                    options={[
+                      {
+                        value: 'auto',
+                        label: t(
+                          'config_management.visual.sections.qoder.structured_tool_history_auto'
+                        ),
+                      },
+                      {
+                        value: 'on',
+                        label: t(
+                          'config_management.visual.sections.qoder.structured_tool_history_on'
+                        ),
+                      },
+                      {
+                        value: 'off',
+                        label: t(
+                          'config_management.visual.sections.qoder.structured_tool_history_off'
+                        ),
+                      },
+                    ]}
+                    disabled={disabled}
+                    ariaLabel={t('config_management.visual.sections.qoder.structured_tool_history')}
+                    onChange={(qoderStructuredToolHistory) =>
+                      onChange({ qoderStructuredToolHistory })
+                    }
+                  />
+                </FieldShell>
+              </SectionGrid>
+              <SectionGrid>
+                <Input
+                  label={t('config_management.visual.sections.qoder.queue_max_rounds')}
+                  type="number"
+                  placeholder="3"
+                  value={values.qoderQueueMaxRounds}
+                  onChange={(e) => onChange({ qoderQueueMaxRounds: e.target.value })}
+                  disabled={disabled}
+                  hint={t('config_management.visual.sections.qoder.queue_max_rounds_hint')}
+                  error={qoderQueueMaxRoundsError}
+                />
+                <Input
+                  label={t('config_management.visual.sections.qoder.queue_max_wait_seconds')}
+                  type="number"
+                  placeholder="180"
+                  value={values.qoderQueueMaxWaitSeconds}
+                  onChange={(e) => onChange({ qoderQueueMaxWaitSeconds: e.target.value })}
+                  disabled={disabled}
+                  hint={t('config_management.visual.sections.qoder.queue_max_wait_seconds_hint')}
+                  error={qoderQueueMaxWaitSecondsError}
+                />
+                <Input
+                  label={t('config_management.visual.sections.qoder.queue_budget_seconds')}
+                  type="number"
+                  placeholder="600"
+                  value={values.qoderQueueBudgetSeconds}
+                  onChange={(e) => onChange({ qoderQueueBudgetSeconds: e.target.value })}
+                  disabled={disabled}
+                  hint={t('config_management.visual.sections.qoder.queue_budget_seconds_hint')}
+                  error={qoderQueueBudgetSecondsError}
+                />
+                <Input
+                  label={t('config_management.visual.sections.qoder.queue_jitter_seconds')}
+                  type="number"
+                  placeholder="2"
+                  value={values.qoderQueueJitterSeconds}
+                  onChange={(e) => onChange({ qoderQueueJitterSeconds: e.target.value })}
+                  disabled={disabled}
+                  hint={t('config_management.visual.sections.qoder.queue_jitter_seconds_hint')}
+                  error={qoderQueueJitterSecondsError}
+                />
+              </SectionGrid>
+              <SectionGrid>
+                <Input
+                  label={t('config_management.visual.sections.qoder.tool_result_keep_chars')}
+                  type="number"
+                  placeholder="2000"
+                  value={values.qoderToolResultKeepChars}
+                  onChange={(e) => onChange({ qoderToolResultKeepChars: e.target.value })}
+                  disabled={disabled}
+                  hint={t('config_management.visual.sections.qoder.tool_result_keep_chars_hint')}
+                  error={qoderToolResultKeepCharsError}
+                />
+                <Input
+                  label={t('config_management.visual.sections.qoder.tool_result_keep_tail')}
+                  type="number"
+                  placeholder="1"
+                  value={values.qoderToolResultKeepTail}
+                  onChange={(e) => onChange({ qoderToolResultKeepTail: e.target.value })}
+                  disabled={disabled}
+                  hint={t('config_management.visual.sections.qoder.tool_result_keep_tail_hint')}
+                  error={qoderToolResultKeepTailError}
+                />
+                <Input
+                  label={t('config_management.visual.sections.qoder.max_request_body_mb')}
+                  type="number"
+                  step="any"
+                  placeholder="29"
+                  value={values.qoderMaxRequestBodyMb}
+                  onChange={(e) => onChange({ qoderMaxRequestBodyMb: e.target.value })}
+                  disabled={disabled}
+                  hint={t('config_management.visual.sections.qoder.max_request_body_mb_hint')}
+                  error={qoderMaxRequestBodyMbError}
+                />
+                <Input
+                  label={t('config_management.visual.sections.qoder.pacing_max_concurrency')}
+                  type="number"
+                  placeholder="0"
+                  value={values.qoderPacingMaxConcurrency}
+                  onChange={(e) => onChange({ qoderPacingMaxConcurrency: e.target.value })}
+                  disabled={disabled}
+                  hint={t('config_management.visual.sections.qoder.pacing_max_concurrency_hint')}
+                  error={qoderPacingMaxConcurrencyError}
+                />
+                <Input
+                  label={t('config_management.visual.sections.qoder.pacing_min_gap_ms')}
+                  type="number"
+                  placeholder="0"
+                  value={values.qoderPacingMinGapMs}
+                  onChange={(e) => onChange({ qoderPacingMinGapMs: e.target.value })}
+                  disabled={disabled}
+                  hint={t('config_management.visual.sections.qoder.pacing_min_gap_ms_hint')}
+                  error={qoderPacingMinGapMsError}
+                />
+              </SectionGrid>
+            </SectionStack>
+          </ConfigSection>
+
+          <ConfigSection
             id="quota"
             ref={(node) => {
               sectionRefs.current.quota = node;
             }}
-            indexLabel="07"
+            indexLabel="08"
             icon={<IconTimer size={16} />}
             title={t('config_management.visual.sections.quota.title')}
             description={t('config_management.visual.sections.quota.description')}
@@ -1372,7 +1603,7 @@ export function VisualConfigEditor({
             ref={(node) => {
               sectionRefs.current.streaming = node;
             }}
-            indexLabel="08"
+            indexLabel="09"
             icon={<IconSatellite size={16} />}
             title={t('config_management.visual.sections.streaming.title')}
             description={t('config_management.visual.sections.streaming.description')}
@@ -1473,7 +1704,7 @@ export function VisualConfigEditor({
             ref={(node) => {
               sectionRefs.current.payload = node;
             }}
-            indexLabel="09"
+            indexLabel="10"
             icon={<IconCode size={16} />}
             title={t('config_management.visual.sections.payload.title')}
             description={t('config_management.visual.sections.payload.description')}

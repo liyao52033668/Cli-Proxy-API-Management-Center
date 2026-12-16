@@ -49,6 +49,20 @@
   }
 }
 
+.autoCheckinToggle {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 10px;
+  border: 1px solid color-mix(in srgb, var(--border-color) 70%, transparent);
+  border-radius: $radius-full;
+  background: color-mix(in srgb, var(--bg-primary) 70%, transparent);
+  white-space: nowrap;
+
+  :global(.label) {
+    font-size: 12px;
+  }
+}
+
 .titleWrapper {
   display: flex;
   align-items: center;

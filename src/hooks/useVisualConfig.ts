@@ -130,6 +130,24 @@ function setIntFromStringInDoc(doc: YamlDocument, path: YamlPath, value: unknown
   }
 }
 
+function setNumberFromStringInDoc(doc: YamlDocument, path: YamlPath, value: unknown): void {
+  const safe = typeof value === 'string' ? value : '';
+  const trimmed = safe.trim();
+  if (trimmed === '') {
+    if (docHas(doc, path)) doc.deleteIn(path);
+    return;
+  }
+
+  if (!/^-?\d+(\.\d+)?$/.test(trimmed)) {
+    return;
+  }
+
+  const parsed = Number(trimmed);
+  if (Number.isFinite(parsed)) {
+    doc.setIn(path, parsed);
+  }
+}
+
 function setStringSeqInDoc(doc: YamlDocument, path: YamlPath, values: string[]): void {
   const existing = doc.getIn(path, true);
   if (!isSeq(existing)) {
@@ -162,12 +180,51 @@ function getNonNegativeIntegerError(value: string): 'non_negative_integer' | und
   return Number(trimmed) >= 0 ? undefined : 'non_negative_integer';
 }
 
+function getNonNegativeNumberError(value: string): 'non_negative_number' | undefined {
+  const trimmed = value.trim();
+  if (!trimmed) return undefined;
+  if (!/^-?\d+(\.\d+)?$/.test(trimmed)) return 'non_negative_number';
+  const parsed = Number(trimmed);
+  return Number.isFinite(parsed) && parsed >= 0 ? undefined : 'non_negative_number';
+}
+
 function getPortError(value: string): 'port_range' | undefined {
   const trimmed = value.trim();
   if (!trimmed) return undefined;
   if (!/^\d+$/.test(trimmed)) return 'port_range';
   const parsed = Number(trimmed);
   return parsed >= 1 && parsed <= 65535 ? undefined : 'port_range';
+}
+
+function normalizeQoderWaitMode(raw: unknown): string {
+  const normalized = typeof raw === 'string' ? raw.trim().toLowerCase() : '';
+  if (normalized === 'wait' || normalized === 'silent') return 'wait';
+  if (normalized === 'fast') return 'fast';
+  return 'visible';
+}
+
+function normalizeQoderStructuredHistory(raw: unknown): string {
+  const normalized = typeof raw === 'string' ? raw.trim().toLowerCase() : '';
+  if (
+    normalized === 'on' ||
+    normalized === 'true' ||
+    normalized === '1' ||
+    normalized === 'yes' ||
+    normalized === 'force'
+  ) {
+    return 'on';
+  }
+  if (
+    normalized === 'off' ||
+    normalized === 'false' ||
+    normalized === '0' ||
+    normalized === 'no' ||
+    normalized === 'disable' ||
+    normalized === 'disabled'
+  ) {
+    return 'off';
+  }
+  return 'auto';
 }
 
 export function getVisualConfigValidationErrors(
@@ -189,6 +246,15 @@ export function getVisualConfigValidationErrors(
       values.antigravityConnectionPoolMaxIdleConnsPerHost
     ),
     antigravityRateLimitRpm: getNonNegativeIntegerError(values.antigravityRateLimitRpm),
+    qoderQueueMaxRounds: getNonNegativeIntegerError(values.qoderQueueMaxRounds),
+    qoderQueueMaxWaitSeconds: getNonNegativeIntegerError(values.qoderQueueMaxWaitSeconds),
+    qoderQueueBudgetSeconds: getNonNegativeIntegerError(values.qoderQueueBudgetSeconds),
+    qoderQueueJitterSeconds: getNonNegativeIntegerError(values.qoderQueueJitterSeconds),
+    qoderToolResultKeepChars: getNonNegativeIntegerError(values.qoderToolResultKeepChars),
+    qoderToolResultKeepTail: getNonNegativeIntegerError(values.qoderToolResultKeepTail),
+    qoderMaxRequestBodyMb: getNonNegativeNumberError(values.qoderMaxRequestBodyMb),
+    qoderPacingMaxConcurrency: getNonNegativeIntegerError(values.qoderPacingMaxConcurrency),
+    qoderPacingMinGapMs: getNonNegativeIntegerError(values.qoderPacingMinGapMs),
     'streaming.keepaliveSeconds': getNonNegativeIntegerError(values.streaming.keepaliveSeconds),
     'streaming.bootstrapRetries': getNonNegativeIntegerError(values.streaming.bootstrapRetries),
     'streaming.nonstreamKeepaliveInterval': getNonNegativeIntegerError(
@@ -1144,6 +1210,84 @@ function getNextDirtyFields(
       nextValues.antigravityFingerprintProfile === baselineValues.antigravityFingerprintProfile
     );
   }
+  if (Object.prototype.hasOwnProperty.call(patch, 'qoderIdentityGuard')) {
+    updateDirty(
+      'qoderIdentityGuard',
+      nextValues.qoderIdentityGuard === baselineValues.qoderIdentityGuard
+    );
+  }
+  if (Object.prototype.hasOwnProperty.call(patch, 'qoderAutoCheckin')) {
+    updateDirty(
+      'qoderAutoCheckin',
+      nextValues.qoderAutoCheckin === baselineValues.qoderAutoCheckin
+    );
+  }
+  if (Object.prototype.hasOwnProperty.call(patch, 'qoderQueueMaxRounds')) {
+    updateDirty(
+      'qoderQueueMaxRounds',
+      nextValues.qoderQueueMaxRounds === baselineValues.qoderQueueMaxRounds
+    );
+  }
+  if (Object.prototype.hasOwnProperty.call(patch, 'qoderQueueMaxWaitSeconds')) {
+    updateDirty(
+      'qoderQueueMaxWaitSeconds',
+      nextValues.qoderQueueMaxWaitSeconds === baselineValues.qoderQueueMaxWaitSeconds
+    );
+  }
+  if (Object.prototype.hasOwnProperty.call(patch, 'qoderQueueBudgetSeconds')) {
+    updateDirty(
+      'qoderQueueBudgetSeconds',
+      nextValues.qoderQueueBudgetSeconds === baselineValues.qoderQueueBudgetSeconds
+    );
+  }
+  if (Object.prototype.hasOwnProperty.call(patch, 'qoderQueueJitterSeconds')) {
+    updateDirty(
+      'qoderQueueJitterSeconds',
+      nextValues.qoderQueueJitterSeconds === baselineValues.qoderQueueJitterSeconds
+    );
+  }
+  if (Object.prototype.hasOwnProperty.call(patch, 'qoderQueueWaitMode')) {
+    updateDirty(
+      'qoderQueueWaitMode',
+      nextValues.qoderQueueWaitMode === baselineValues.qoderQueueWaitMode
+    );
+  }
+  if (Object.prototype.hasOwnProperty.call(patch, 'qoderToolResultKeepChars')) {
+    updateDirty(
+      'qoderToolResultKeepChars',
+      nextValues.qoderToolResultKeepChars === baselineValues.qoderToolResultKeepChars
+    );
+  }
+  if (Object.prototype.hasOwnProperty.call(patch, 'qoderToolResultKeepTail')) {
+    updateDirty(
+      'qoderToolResultKeepTail',
+      nextValues.qoderToolResultKeepTail === baselineValues.qoderToolResultKeepTail
+    );
+  }
+  if (Object.prototype.hasOwnProperty.call(patch, 'qoderStructuredToolHistory')) {
+    updateDirty(
+      'qoderStructuredToolHistory',
+      nextValues.qoderStructuredToolHistory === baselineValues.qoderStructuredToolHistory
+    );
+  }
+  if (Object.prototype.hasOwnProperty.call(patch, 'qoderMaxRequestBodyMb')) {
+    updateDirty(
+      'qoderMaxRequestBodyMb',
+      nextValues.qoderMaxRequestBodyMb === baselineValues.qoderMaxRequestBodyMb
+    );
+  }
+  if (Object.prototype.hasOwnProperty.call(patch, 'qoderPacingMaxConcurrency')) {
+    updateDirty(
+      'qoderPacingMaxConcurrency',
+      nextValues.qoderPacingMaxConcurrency === baselineValues.qoderPacingMaxConcurrency
+    );
+  }
+  if (Object.prototype.hasOwnProperty.call(patch, 'qoderPacingMinGapMs')) {
+    updateDirty(
+      'qoderPacingMinGapMs',
+      nextValues.qoderPacingMinGapMs === baselineValues.qoderPacingMinGapMs
+    );
+  }
   if (Object.prototype.hasOwnProperty.call(patch, 'devinSensitiveWords')) {
     const left = nextValues.devinSensitiveWords;
     const right = baselineValues.devinSensitiveWords;
@@ -1351,6 +1495,7 @@ export function useVisualConfig() {
       const streaming = asRecord(parsed.streaming);
       const xai = asRecord(parsed.xai);
       const claude = asRecord(parsed.claude);
+      const qoder = asRecord(parsed.qoder);
 
       const newValues: VisualConfigValues = {
         host: typeof parsed.host === 'string' ? parsed.host : '',
@@ -1437,6 +1582,24 @@ export function useVisualConfig() {
           typeof antigravity?.['fingerprint-profile'] === 'string'
             ? antigravity['fingerprint-profile']
             : '',
+        qoderIdentityGuard:
+          qoder?.['identity-guard'] === undefined || qoder?.['identity-guard'] === null
+            ? true
+            : Boolean(qoder['identity-guard']),
+        qoderAutoCheckin: Boolean(qoder?.['auto-checkin']),
+        qoderQueueMaxRounds: String(qoder?.['queue-max-rounds'] ?? '3'),
+        qoderQueueMaxWaitSeconds: String(qoder?.['queue-max-wait-seconds'] ?? '180'),
+        qoderQueueBudgetSeconds: String(qoder?.['queue-budget-seconds'] ?? '600'),
+        qoderQueueJitterSeconds: String(qoder?.['queue-jitter-seconds'] ?? '2'),
+        qoderQueueWaitMode: normalizeQoderWaitMode(qoder?.['queue-wait-mode']),
+        qoderToolResultKeepChars: String(qoder?.['tool-result-keep-chars'] ?? '2000'),
+        qoderToolResultKeepTail: String(qoder?.['tool-result-keep-tail'] ?? '1'),
+        qoderStructuredToolHistory: normalizeQoderStructuredHistory(
+          qoder?.['structured-tool-history']
+        ),
+        qoderMaxRequestBodyMb: String(qoder?.['max-request-body-mb'] ?? '29'),
+        qoderPacingMaxConcurrency: String(qoder?.['pacing-max-concurrency'] ?? '0'),
+        qoderPacingMinGapMs: String(qoder?.['pacing-min-gap-ms'] ?? '0'),
         devinSensitiveWords: Array.isArray(devin?.['sensitive-words'])
           ? devin['sensitive-words'].map(String)
           : [],
@@ -1724,6 +1887,110 @@ export function useVisualConfig() {
           ensureMapInDoc(doc, ['xai']);
           setBooleanInDoc(doc, ['xai', 'inject-x-search'], values.xaiInjectXSearch);
           deleteIfMapEmpty(doc, ['xai']);
+        }
+
+        if (
+          isDirty(
+            'qoderIdentityGuard',
+            'qoderAutoCheckin',
+            'qoderQueueMaxRounds',
+            'qoderQueueMaxWaitSeconds',
+            'qoderQueueBudgetSeconds',
+            'qoderQueueJitterSeconds',
+            'qoderQueueWaitMode',
+            'qoderToolResultKeepChars',
+            'qoderToolResultKeepTail',
+            'qoderStructuredToolHistory',
+            'qoderMaxRequestBodyMb',
+            'qoderPacingMaxConcurrency',
+            'qoderPacingMinGapMs'
+          )
+        ) {
+          ensureMapInDoc(doc, ['qoder']);
+          if (isDirty('qoderIdentityGuard')) {
+            // The backend default is true, so unset means enabled. Only an explicit
+            // false needs to be persisted; drop the key again when re-enabled.
+            if (values.qoderIdentityGuard) {
+              if (docHas(doc, ['qoder', 'identity-guard'])) {
+                doc.deleteIn(['qoder', 'identity-guard']);
+              }
+            } else {
+              doc.setIn(['qoder', 'identity-guard'], false);
+            }
+          }
+          if (isDirty('qoderAutoCheckin')) {
+            setBooleanInDoc(doc, ['qoder', 'auto-checkin'], values.qoderAutoCheckin);
+          }
+          if (isDirty('qoderQueueMaxRounds')) {
+            setIntFromStringInDoc(doc, ['qoder', 'queue-max-rounds'], values.qoderQueueMaxRounds);
+          }
+          if (isDirty('qoderQueueMaxWaitSeconds')) {
+            setIntFromStringInDoc(
+              doc,
+              ['qoder', 'queue-max-wait-seconds'],
+              values.qoderQueueMaxWaitSeconds
+            );
+          }
+          if (isDirty('qoderQueueBudgetSeconds')) {
+            setIntFromStringInDoc(
+              doc,
+              ['qoder', 'queue-budget-seconds'],
+              values.qoderQueueBudgetSeconds
+            );
+          }
+          if (isDirty('qoderQueueJitterSeconds')) {
+            setIntFromStringInDoc(
+              doc,
+              ['qoder', 'queue-jitter-seconds'],
+              values.qoderQueueJitterSeconds
+            );
+          }
+          if (isDirty('qoderQueueWaitMode')) {
+            setStringInDoc(doc, ['qoder', 'queue-wait-mode'], values.qoderQueueWaitMode);
+          }
+          if (isDirty('qoderToolResultKeepChars')) {
+            setIntFromStringInDoc(
+              doc,
+              ['qoder', 'tool-result-keep-chars'],
+              values.qoderToolResultKeepChars
+            );
+          }
+          if (isDirty('qoderToolResultKeepTail')) {
+            setIntFromStringInDoc(
+              doc,
+              ['qoder', 'tool-result-keep-tail'],
+              values.qoderToolResultKeepTail
+            );
+          }
+          if (isDirty('qoderStructuredToolHistory')) {
+            setStringInDoc(
+              doc,
+              ['qoder', 'structured-tool-history'],
+              values.qoderStructuredToolHistory
+            );
+          }
+          if (isDirty('qoderMaxRequestBodyMb')) {
+            setNumberFromStringInDoc(
+              doc,
+              ['qoder', 'max-request-body-mb'],
+              values.qoderMaxRequestBodyMb
+            );
+          }
+          if (isDirty('qoderPacingMaxConcurrency')) {
+            setIntFromStringInDoc(
+              doc,
+              ['qoder', 'pacing-max-concurrency'],
+              values.qoderPacingMaxConcurrency
+            );
+          }
+          if (isDirty('qoderPacingMinGapMs')) {
+            setIntFromStringInDoc(
+              doc,
+              ['qoder', 'pacing-min-gap-ms'],
+              values.qoderPacingMinGapMs
+            );
+          }
+          deleteIfMapEmpty(doc, ['qoder']);
         }
 
         if (
