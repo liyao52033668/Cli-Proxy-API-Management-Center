@@ -863,6 +863,12 @@ export function OpenAISection({
             <span className={styles.fieldLabel}>{t('common.base_url')}:</span>
             <span className={styles.fieldValue}>{provider.baseUrl}</span>
           </div>
+          {provider.proxyUrl && (
+            <div className={styles.fieldRow}>
+              <span className={styles.fieldLabel}>{t('common.proxy_url')}:</span>
+              <span className={styles.fieldValue}>{provider.proxyUrl}</span>
+            </div>
+          )}
           {headerEntries.length > 0 && (
             <div className={styles.headerBadgeList}>
               {headerEntries.map(([key, value]) => (

@@ -273,6 +273,8 @@ const normalizeOpenAIProvider = (provider: unknown): OpenAIProviderConfig | null
 
   const prefix = normalizePrefix(provider.prefix ?? provider['prefix']);
   if (prefix) result.prefix = prefix;
+  const proxyUrl = provider['proxy-url'] ?? provider.proxyUrl ?? provider['proxy_url'];
+  if (typeof proxyUrl === 'string' && proxyUrl.trim()) result.proxyUrl = proxyUrl.trim();
   if (headers) result.headers = headers;
   if (models.length) result.models = models;
   if (disabled !== undefined) result.disabled = disabled;

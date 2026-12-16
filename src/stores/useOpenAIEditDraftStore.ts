@@ -25,6 +25,7 @@ export type OpenAIEditBaseline = {
   priority: number | null;
   prefix: string;
   baseUrl: string;
+  proxyUrl: string;
   modelsFetchUrl: string;
   quotaEndpoint: string;
   quotaToken: string;
@@ -76,6 +77,7 @@ const buildEmptyForm = (): OpenAIFormState => ({
   name: '',
   prefix: '',
   baseUrl: '',
+  proxyUrl: '',
   modelsFetchUrl: '',
   quotaEndpoint: '',
   quotaToken: '',

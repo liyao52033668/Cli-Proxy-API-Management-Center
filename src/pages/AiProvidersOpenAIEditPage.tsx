@@ -686,6 +686,14 @@ export function AiProvidersOpenAIEditPage() {
               disabled={saving || disableControls || isTestingKeys}
             />
             <Input
+              label={t('ai_providers.openai_add_modal_proxy_label')}
+              placeholder={t('ai_providers.openai_add_modal_proxy_placeholder')}
+              value={form.proxyUrl ?? ''}
+              onChange={(e) => setForm((prev) => ({ ...prev, proxyUrl: e.target.value }))}
+              hint={t('ai_providers.openai_add_modal_proxy_hint')}
+              disabled={saving || disableControls || isTestingKeys}
+            />
+            <Input
               label={t('ai_providers.openai_quota_endpoint_label')}
               placeholder={t('ai_providers.openai_quota_endpoint_placeholder')}
               value={form.quotaEndpoint ?? ''}

@@ -60,6 +60,8 @@ export interface OpenAIProviderConfig {
   name: string;
   prefix?: string;
   baseUrl: string;
+  /** Provider-level proxy override; per-key proxyUrl takes precedence. */
+  proxyUrl?: string;
   /** 额度查询端点：填写后自动查询并展示余额；留空则不进行额度查询。 */
   quotaEndpoint?: string;
   /** 额度查询鉴权 token：留空时依次使用下方 apiKey 进行查询。 */

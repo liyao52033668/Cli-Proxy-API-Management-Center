@@ -46,6 +46,7 @@ const buildEmptyForm = (): OpenAIFormState => ({
   priority: undefined,
   prefix: '',
   baseUrl: '',
+  proxyUrl: '',
   modelsFetchUrl: '',
   quotaEndpoint: '',
   quotaToken: '',
@@ -119,6 +120,7 @@ const buildOpenAIBaseline = (form: OpenAIFormState, testModel: string): OpenAIEd
     form.priority !== undefined && Number.isFinite(form.priority) ? Math.trunc(form.priority) : null,
   prefix: String(form.prefix ?? '').trim(),
         baseUrl: String(form.baseUrl ?? '').trim(),
+        proxyUrl: String(form.proxyUrl ?? '').trim(),
         modelsFetchUrl: String(form.modelsFetchUrl ?? '').trim(),
         quotaEndpoint: String(form.quotaEndpoint ?? '').trim(),
   quotaToken: String(form.quotaToken ?? '').trim(),
@@ -310,6 +312,7 @@ export function AiProvidersOpenAIEditLayout() {
         priority: initialData.priority,
         prefix: initialData.prefix ?? '',
         baseUrl: initialData.baseUrl,
+        proxyUrl: initialData.proxyUrl ?? '',
         modelsFetchUrl: initialData.modelsFetchUrl ?? '',
         quotaEndpoint: initialData.quotaEndpoint ?? '',
         quotaToken: initialData.quotaToken ?? '',
@@ -442,6 +445,7 @@ export function AiProvidersOpenAIEditLayout() {
       baseline.priority !== normalizedPriority ||
       baseline.prefix !== form.prefix.trim() ||
       baseline.baseUrl !== form.baseUrl.trim() ||
+      baseline.proxyUrl !== form.proxyUrl.trim() ||
       baseline.modelsFetchUrl !== form.modelsFetchUrl.trim() ||
       baseline.quotaEndpoint !== form.quotaEndpoint.trim() ||
       baseline.quotaToken !== form.quotaToken.trim() ||
@@ -493,6 +497,7 @@ export function AiProvidersOpenAIEditLayout() {
         name,
         prefix: form.prefix?.trim() || undefined,
         baseUrl,
+        proxyUrl: form.proxyUrl?.trim() || undefined,
         modelsFetchUrl: form.modelsFetchUrl?.trim() || undefined,
         quotaEndpoint: form.quotaEndpoint?.trim() || undefined,
         quotaToken: form.quotaToken?.trim() || undefined,
